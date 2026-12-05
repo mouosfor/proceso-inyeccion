@@ -33,52 +33,56 @@ const MATERIALES = [
 //   Para 1K:    diametroHusillo + dosisMaxHusillo (husillo único)
 //   Para 2K:    los anteriores son del PRINCIPAL,
 //               + diametroHusilloSecundario + dosisMaxHusilloSecundario
+// fichaNumero: enlaza con el "numero" de la ficha técnica correspondiente en
+// machines-specs.js (usado por el botón "Ver ficha técnica" del selector).
+// Si una máquina no tiene ficha todavía, se omite el campo.
 const INYECTORAS = [
   // BARCELONA · SALA BLANCA
-  { ubicacion: "BARCELONA", maquina: "CONCEPT (INY 21) 420/810-1450", celula: "SALA BLANCA", marca: "DEMAG", tonelaje: 420, dosKa: "NO", diametroHusillo: 60, dosisMaxHusillo: 184 },
-  { ubicacion: "BARCELONA", maquina: "720S (INY 24) 3200-1300/290", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 320, dosKa: "SI", diametroHusillo: 60, dosisMaxHusillo: 230, diametroHusilloSecundario: 40, dosisMaxHusilloSecundario: 144 },
-  { ubicacion: "BARCELONA", maquina: "920 S (INY 30) 5500-1300", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 550, dosKa: "NO", diametroHusillo: 55, dosisMaxHusillo: 227 },
-  { ubicacion: "BARCELONA", maquina: "VICTORY (INY 31) 200H/200L/180 combi", celula: "SALA BLANCA", marca: "ENGEL", tonelaje: 180, dosKa: "SI", diametroHusillo: 22, dosisMaxHusillo: 140, diametroHusilloSecundario: 22, dosisMaxHusilloSecundario: 126 },
+  { ubicacion: "BARCELONA", maquina: "CONCEPT (INY 21) 420/810-1450", celula: "SALA BLANCA", marca: "DEMAG", tonelaje: 420, dosKa: "NO", diametroHusillo: 60, dosisMaxHusillo: 184, fichaNumero: "21" },
+  { ubicacion: "BARCELONA", maquina: "720S (INY 24) 3200-1300/290", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 320, dosKa: "SI", diametroHusillo: 60, dosisMaxHusillo: 230, diametroHusilloSecundario: 40, dosisMaxHusilloSecundario: 144, fichaNumero: "24" },
+  { ubicacion: "BARCELONA", maquina: "920 S (INY 30) 5500-1300", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 550, dosKa: "NO", diametroHusillo: 55, dosisMaxHusillo: 227, fichaNumero: "30" },
+  { ubicacion: "BARCELONA", maquina: "VICTORY (INY 31) 200H/200L/180 combi", celula: "SALA BLANCA", marca: "ENGEL", tonelaje: 180, dosKa: "SI", diametroHusillo: 22, dosisMaxHusillo: 140, diametroHusilloSecundario: 22, dosisMaxHusilloSecundario: 126, fichaNumero: "31" },
   // INY-37: dos husillos principales (Ø70 y Ø45) intercambiables para evitar contaminación de color.
   // Se listan como dos entradas separadas; en producción solo se usa una de las dos a la vez.
-  { ubicacion: "BARCELONA", maquina: "ENGEL ES (INY-37) · Husillo Ø70", celula: "SALA BLANCA", marca: "ENGEL", tonelaje: 1150, dosKa: "SI", diametroHusillo: 70, dosisMaxHusillo: 315, diametroHusilloSecundario: 40, dosisMaxHusilloSecundario: 158 },
-  { ubicacion: "BARCELONA", maquina: "ENGEL ES (INY-37) · Husillo Ø45", celula: "SALA BLANCA", marca: "ENGEL", tonelaje: 1150, dosKa: "SI", diametroHusillo: 45, dosisMaxHusillo: 200, diametroHusilloSecundario: 40, dosisMaxHusilloSecundario: 158 },
+  { ubicacion: "BARCELONA", maquina: "ENGEL ES (INY-37) · Husillo Ø70", celula: "SALA BLANCA", marca: "ENGEL", tonelaje: 1150, dosKa: "SI", diametroHusillo: 70, dosisMaxHusillo: 315, diametroHusilloSecundario: 40, dosisMaxHusilloSecundario: 158, fichaNumero: "37" },
+  { ubicacion: "BARCELONA", maquina: "ENGEL ES (INY-37) · Husillo Ø45", celula: "SALA BLANCA", marca: "ENGEL", tonelaje: 1150, dosKa: "SI", diametroHusillo: 45, dosisMaxHusillo: 200, diametroHusilloSecundario: 40, dosisMaxHusilloSecundario: 158, fichaNumero: "37" },
 
   // BARCELONA · NO SALA BLANCA
-  { ubicacion: "BARCELONA", maquina: "420 C 1000-290 (INY-01)", celula: "NO SALA BLANCA", marca: "ARBURG", tonelaje: 100, dosKa: "NO", diametroHusillo: 35, dosisMaxHusillo: 150 },
-  { ubicacion: "BARCELONA", maquina: "420 C 1000-290 (INY-02)", celula: "NO SALA BLANCA", marca: "ARBURG", tonelaje: 100, dosKa: "NO", diametroHusillo: 35, dosisMaxHusillo: 135 },
-  { ubicacion: "BARCELONA", maquina: "650-2700 C1 (INY-20)", celula: "NO SALA BLANCA", marca: "KRAUSS MAFFEIS", tonelaje: 350, dosKa: "NO", diametroHusillo: 80, dosisMaxHusillo: 278.5 },
-  { ubicacion: "BARCELONA", maquina: "CONCEPT (INY-21) 420/810-1450", celula: "NO SALA BLANCA", marca: "DEMAG", tonelaje: 420, dosKa: "NO", diametroHusillo: 60, dosisMaxHusillo: 184 },
-  { ubicacion: "BARCELONA", maquina: "ENGEL VICTORY (INY-25) 1800H/750W/500 COMBI", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 500, dosKa: "SI", diametroHusillo: 60, dosisMaxHusillo: 265, diametroHusilloSecundario: 50, dosisMaxHusilloSecundario: 200 },
-  { ubicacion: "BARCELONA", maquina: "720S (INY-26) 3200-800", celula: "NO SALA BLANCA", marca: "ARBURG", tonelaje: 320, dosKa: "NO", diametroHusillo: 45, dosisMaxHusillo: 195 },
-  { ubicacion: "BARCELONA", maquina: "VICTORY (INY-27) 1060/350 TECH", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 350, dosKa: "NO", diametroHusillo: 55, dosisMaxHusillo: 210.5 },
-  { ubicacion: "BARCELONA", maquina: "VICTORY (INY-28) 1060/350 TECH", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 350, dosKa: "NO", diametroHusillo: 55, dosisMaxHusillo: 210.5 },
-  { ubicacion: "BARCELONA", maquina: "570 C (INY-29) 2000-800", celula: "NO SALA BLANCA", marca: "ARBURG", tonelaje: 200, dosKa: "NO", diametroHusillo: 50, dosisMaxHusillo: 165 },
-  { ubicacion: "BARCELONA", maquina: "ECOPOWER (INY-32) 110/130 UNILOG", celula: "NO SALA BLANCA", marca: "BATTENFELD", tonelaje: 110, dosKa: "NO", diametroHusillo: 25, dosisMaxHusillo: 125.08 },
-  { ubicacion: "BARCELONA", maquina: "TM 650/4500 (INY-33)", celula: "NO SALA BLANCA", marca: "BATTENFELD", tonelaje: 650, dosKa: "NO", diametroHusillo: 85, dosisMaxHusillo: 425.1 },
-  { ubicacion: "BARCELONA", maquina: "ES 5550/600 (INY-34)", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 500, dosKa: "NO", diametroHusillo: 70, dosisMaxHusillo: 415.75 },
-  { ubicacion: "BARCELONA", maquina: "ENGEL ES (INY-35) 2050/500 HL", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 500, dosKa: "NO", diametroHusillo: 60, dosisMaxHusillo: 300 },
-  { ubicacion: "BARCELONA", maquina: "ENGEL ES (INY-36) 1350/300 HL", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 300, dosKa: "NO", diametroHusillo: 60, dosisMaxHusillo: 300 },
+  { ubicacion: "BARCELONA", maquina: "420 C 1000-290 (INY-01)", celula: "NO SALA BLANCA", marca: "ARBURG", tonelaje: 100, dosKa: "NO", diametroHusillo: 35, dosisMaxHusillo: 150, fichaNumero: "1" },
+  { ubicacion: "BARCELONA", maquina: "420 C 1000-290 (INY-02)", celula: "NO SALA BLANCA", marca: "ARBURG", tonelaje: 100, dosKa: "NO", diametroHusillo: 35, dosisMaxHusillo: 135, fichaNumero: "2" },
+  { ubicacion: "BARCELONA", maquina: "650-2700 C1 (INY-20)", celula: "NO SALA BLANCA", marca: "KRAUSS MAFFEIS", tonelaje: 350, dosKa: "NO", diametroHusillo: 80, dosisMaxHusillo: 278.5, fichaNumero: "20" },
+  { ubicacion: "BARCELONA", maquina: "CONCEPT (INY-21) 420/810-1450", celula: "NO SALA BLANCA", marca: "DEMAG", tonelaje: 420, dosKa: "NO", diametroHusillo: 60, dosisMaxHusillo: 184, fichaNumero: "21" },
+  { ubicacion: "BARCELONA", maquina: "ENGEL VICTORY (INY-25) 1800H/750W/500 COMBI", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 500, dosKa: "SI", diametroHusillo: 60, dosisMaxHusillo: 265, diametroHusilloSecundario: 50, dosisMaxHusilloSecundario: 200, fichaNumero: "25" },
+  { ubicacion: "BARCELONA", maquina: "720S (INY-26) 3200-800", celula: "NO SALA BLANCA", marca: "ARBURG", tonelaje: 320, dosKa: "NO", diametroHusillo: 45, dosisMaxHusillo: 195, fichaNumero: "26" },
+  { ubicacion: "BARCELONA", maquina: "VICTORY (INY-27) 1060/350 TECH", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 350, dosKa: "NO", diametroHusillo: 55, dosisMaxHusillo: 210.5, fichaNumero: "27" },
+  { ubicacion: "BARCELONA", maquina: "VICTORY (INY-28) 1060/350 TECH", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 350, dosKa: "NO", diametroHusillo: 55, dosisMaxHusillo: 210.5, fichaNumero: "28" },
+  { ubicacion: "BARCELONA", maquina: "570 C (INY-29) 2000-800", celula: "NO SALA BLANCA", marca: "ARBURG", tonelaje: 200, dosKa: "NO", diametroHusillo: 50, dosisMaxHusillo: 165, fichaNumero: "29" },
+  { ubicacion: "BARCELONA", maquina: "ECOPOWER (INY-32) 110/130 UNILOG", celula: "NO SALA BLANCA", marca: "BATTENFELD", tonelaje: 110, dosKa: "NO", diametroHusillo: 25, dosisMaxHusillo: 125.08, fichaNumero: "32" },
+  { ubicacion: "BARCELONA", maquina: "TM 650/4500 (INY-33)", celula: "NO SALA BLANCA", marca: "BATTENFELD", tonelaje: 650, dosKa: "NO", diametroHusillo: 85, dosisMaxHusillo: 425.1, fichaNumero: "33" },
+  { ubicacion: "BARCELONA", maquina: "ES 5550/600 (INY-34)", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 500, dosKa: "NO", diametroHusillo: 70, dosisMaxHusillo: 415.75, fichaNumero: "34" },
+  { ubicacion: "BARCELONA", maquina: "ENGEL ES (INY-35) 2050/500 HL", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 500, dosKa: "NO", diametroHusillo: 60, dosisMaxHusillo: 300, fichaNumero: "35" },
+  { ubicacion: "BARCELONA", maquina: "ENGEL ES (INY-36) 1350/300 HL", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 300, dosKa: "NO", diametroHusillo: 60, dosisMaxHusillo: 300, fichaNumero: "36" },
 
   // IGORRE · SALA BLANCA
-  { ubicacion: "IGORRE", maquina: "ALLROUNDER 570 E", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 200, dosKa: "NO", diametroHusillo: 45, dosisMaxHusillo: 200 },
-  { ubicacion: "IGORRE", maquina: "720S-3200-1300/173", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 320, dosKa: "SI", diametroHusillo: 60, dosisMaxHusillo: 240, diametroHusilloSecundario: 30, dosisMaxHusilloSecundario: 115 },
+  { ubicacion: "IGORRE", maquina: "ALLROUNDER 570 E", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 200, dosKa: "NO", diametroHusillo: 45, dosisMaxHusillo: 200, fichaNumero: "IG-01" },
+  { ubicacion: "IGORRE", maquina: "720S-3200-1300/173", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 320, dosKa: "SI", diametroHusillo: 60, dosisMaxHusillo: 240, diametroHusilloSecundario: 30, dosisMaxHusilloSecundario: 115, fichaNumero: "IG-02" },
 
   // MEXICO · SALA BLANCA
-  { ubicacion: "MEXICO", maquina: "470 S 1100-400 / 290", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 110, dosKa: "SI", diametroHusillo: 40, dosisMaxHusillo: 160, diametroHusilloSecundario: 35, dosisMaxHusilloSecundario: 150 },
-  { ubicacion: "MEXICO", maquina: "MTS-400 A 2290", celula: "SALA BLANCA", marca: "MILACRON", tonelaje: 350, dosKa: "SI", diametroHusillo: 60, dosisMaxHusillo: 320, diametroHusilloSecundario: 32, dosisMaxHusilloSecundario: 132 },
+  { ubicacion: "MEXICO", maquina: "470 S 1100-400 / 290", celula: "SALA BLANCA", marca: "ARBURG", tonelaje: 110, dosKa: "SI", diametroHusillo: 40, dosisMaxHusillo: 160, diametroHusilloSecundario: 35, dosisMaxHusilloSecundario: 150, fichaNumero: "MX-01" },
+  { ubicacion: "MEXICO", maquina: "MTS-400 A 2290", celula: "SALA BLANCA", marca: "MILACRON", tonelaje: 350, dosKa: "SI", diametroHusillo: 60, dosisMaxHusillo: 320, diametroHusilloSecundario: 32, dosisMaxHusilloSecundario: 132, fichaNumero: "MX-02" },
   { ubicacion: "MEXICO", maquina: "ENGEL 900 (1)", celula: "SALA BLANCA", marca: "ENGEL", tonelaje: 900, dosKa: "NO", diametroHusillo: 55, dosisMaxHusillo: 220 },
   { ubicacion: "MEXICO", maquina: "ENGEL 900 (2)", celula: "SALA BLANCA", marca: "ENGEL", tonelaje: 900, dosKa: "NO", diametroHusillo: 55, dosisMaxHusillo: 220 },
 
   // ALICANTE · NO SALA BLANCA
-  { ubicacion: "ALICANTE", maquina: "INY 0.1", celula: "NO SALA BLANCA", marca: "HAITIAN", tonelaje: 120, dosKa: "NO", diametroHusillo: 36, dosisMaxHusillo: 171 },
-  { ubicacion: "ALICANTE", maquina: "INY 0.2", celula: "NO SALA BLANCA", marca: "HAITIAN", tonelaje: 320, dosKa: "NO", diametroHusillo: 70, dosisMaxHusillo: 280 },
-  { ubicacion: "ALICANTE", maquina: "INY 0.3", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 500, dosKa: "NO", diametroHusillo: 90, dosisMaxHusillo: 390 },
-  { ubicacion: "ALICANTE", maquina: "INY 0.4", celula: "NO SALA BLANCA", marca: "DEMAG", tonelaje: 330, dosKa: "NO", diametroHusillo: 80, dosisMaxHusillo: 315 },
-  { ubicacion: "ALICANTE", maquina: "INY 0.5", celula: "NO SALA BLANCA", marca: "BOSSI", tonelaje: 130, dosKa: "NO", diametroHusillo: 40, dosisMaxHusillo: 167 },
+  { ubicacion: "ALICANTE", maquina: "INY 0.1", celula: "NO SALA BLANCA", marca: "HAITIAN", tonelaje: 120, dosKa: "NO", diametroHusillo: 36, dosisMaxHusillo: 171, fichaNumero: "AL-01" },
+  { ubicacion: "ALICANTE", maquina: "INY 0.2", celula: "NO SALA BLANCA", marca: "HAITIAN", tonelaje: 320, dosKa: "NO", diametroHusillo: 70, dosisMaxHusillo: 280, fichaNumero: "AL-02" },
+  { ubicacion: "ALICANTE", maquina: "INY 0.3", celula: "NO SALA BLANCA", marca: "ENGEL", tonelaje: 500, dosKa: "NO", diametroHusillo: 90, dosisMaxHusillo: 390, fichaNumero: "AL-03" },
+  { ubicacion: "ALICANTE", maquina: "INY 0.4", celula: "NO SALA BLANCA", marca: "DEMAG", tonelaje: 330, dosKa: "NO", diametroHusillo: 80, dosisMaxHusillo: 315, fichaNumero: "AL-04" },
+  { ubicacion: "ALICANTE", maquina: "INY 0.5", celula: "NO SALA BLANCA", marca: "BOSSI", tonelaje: 130, dosKa: "NO", diametroHusillo: 40, dosisMaxHusillo: 167, fichaNumero: "AL-05" },
 ];
 
-const UBICACIONES = [...new Set(INYECTORAS.map(i => i.ubicacion))];
+// Lista fija: así el menú de plantas no depende de si ya hay máquinas cargadas para esa ubicación.
+const UBICACIONES = ["BARCELONA", "IGORRE", "ALICANTE", "MEXICO"];
 const CELULAS = ["SALA BLANCA", "NO SALA BLANCA"];
 
 window.MATERIALES = MATERIALES;

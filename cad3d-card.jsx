@@ -111,8 +111,81 @@ function computeStats({ flatTriangles, meshes }) {
     width: maxX - minX,
     length: maxY - minY,
     height: maxZ - minZ,
+    minX, minY, maxX, maxY,
     triCount,
   };
+}
+
+// Área proyectada real (mm²) sobre el plano XY, por rasterización de la malla.
+// A diferencia de ancho×largo (el rectángulo que envuelve la pieza), esto respeta
+// huecos: una pieza en forma de marco no "rellena" el hueco central porque ningún
+// triángulo cae ahí, así que esas celdas de la rejilla quedan sin marcar.
+function computeProjectedAreaMm2({ flatTriangles, meshes, minX, maxX, minY, maxY }) {
+  const spanX = maxX - minX, spanY = maxY - minY;
+  if (!(spanX > 0) || !(spanY > 0)) return 0;
+
+  // Resolución de rejilla: ~300 celdas en el lado más largo, con tope de rendimiento.
+  const targetCells = 300;
+  const cell = Math.max(spanX, spanY) / targetCells;
+  const gridW = Math.min(600, Math.max(20, Math.ceil(spanX / cell)));
+  const gridH = Math.min(600, Math.max(20, Math.ceil(spanY / cell)));
+  const cellW = spanX / gridW, cellH = spanY / gridH;
+  const occupied = new Uint8Array(gridW * gridH);
+
+  const markTriangle = (ax, ay, bx, by, cx, cy) => {
+    const minCx = Math.max(0, Math.floor((Math.min(ax, bx, cx) - minX) / cellW));
+    const maxCx = Math.min(gridW - 1, Math.floor((Math.max(ax, bx, cx) - minX) / cellW));
+    const minCy = Math.max(0, Math.floor((Math.min(ay, by, cy) - minY) / cellH));
+    const maxCy = Math.min(gridH - 1, Math.floor((Math.max(ay, by, cy) - minY) / cellH));
+    const d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (d === 0) return; // triángulo degenerado (visto de canto)
+    for (let gy = minCy; gy <= maxCy; gy++) {
+      const py = minY + (gy + 0.5) * cellH;
+      for (let gx = minCx; gx <= maxCx; gx++) {
+        const idx = gy * gridW + gx;
+        if (occupied[idx]) continue;
+        const px = minX + (gx + 0.5) * cellW;
+        // Test punto-en-triángulo por signo de las coordenadas baricéntricas.
+        const w1 = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / d;
+        const w2 = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) / d;
+        const w3 = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) / d;
+        if ((w1 >= 0 && w2 >= 0 && w3 >= 0) || (w1 <= 0 && w2 <= 0 && w3 <= 0)) {
+          occupied[idx] = 1;
+        }
+      }
+    }
+  };
+
+  if (flatTriangles) {
+    for (let k = 0; k < flatTriangles.length; k += 9) {
+      markTriangle(
+        flatTriangles[k],   flatTriangles[k+1],
+        flatTriangles[k+3], flatTriangles[k+4],
+        flatTriangles[k+6], flatTriangles[k+7],
+      );
+    }
+  }
+  if (meshes) {
+    for (const mesh of meshes) {
+      const pos = mesh.attributes?.position?.array;
+      if (!pos) continue;
+      const idx = mesh.index?.array;
+      if (idx) {
+        for (let k = 0; k < idx.length; k += 3) {
+          const a = idx[k] * 3, b = idx[k+1] * 3, c = idx[k+2] * 3;
+          markTriangle(pos[a], pos[a+1], pos[b], pos[b+1], pos[c], pos[c+1]);
+        }
+      } else {
+        for (let k = 0; k < pos.length; k += 9) {
+          markTriangle(pos[k], pos[k+1], pos[k+3], pos[k+4], pos[k+6], pos[k+7]);
+        }
+      }
+    }
+  }
+
+  let count = 0;
+  for (let i = 0; i < occupied.length; i++) count += occupied[i];
+  return count * cellW * cellH;
 }
 
 function Cad3DCard({ onApply }) {
@@ -137,11 +210,12 @@ function Cad3DCard({ onApply }) {
     setErrMsg("");
     try {
       const ext = file.name.split(".").pop().toLowerCase();
-      let stats;
+      let stats, geometry;
       if (ext === "stl") {
         setProgressMsg("Leyendo STL…");
         const tris = await parseSTL(file);
-        stats = computeStats({ flatTriangles: tris });
+        geometry = { flatTriangles: tris };
+        stats = computeStats(geometry);
       } else if (["step", "stp", "iges", "igs"].includes(ext)) {
         setProgressMsg(`Cargando motor CAD (primera vez ~10 MB)…`);
         const occt = await loadOcct();
@@ -150,11 +224,14 @@ function Cad3DCard({ onApply }) {
         const isStep = ext === "step" || ext === "stp";
         const result = isStep ? occt.ReadStepFile(buf, null) : occt.ReadIgesFile(buf, null);
         if (!result.success) throw new Error(`No se pudo leer el ${ext.toUpperCase()}`);
-        stats = computeStats({ meshes: result.meshes });
+        geometry = { meshes: result.meshes };
+        stats = computeStats(geometry);
         stats.solidos = result.meshes.length;
       } else {
         throw new Error(`Formato no soportado: .${ext}. Sube STL, STEP o IGES.`);
       }
+
+      const areaProyectadaMm2 = computeProjectedAreaMm2({ ...geometry, ...stats });
 
       const ext_ = file.name.split(".").pop().toUpperCase();
       const data = {
@@ -162,6 +239,7 @@ function Cad3DCard({ onApply }) {
         ancho_mm: +stats.width.toFixed(1),
         largo_mm: +stats.length.toFixed(1),
         alto_mm: +stats.height.toFixed(1),
+        area_proyectada_cm2: +(areaProyectadaMm2 / 100).toFixed(2),
         notas: `${ext_}${stats.solidos ? ` · ${stats.solidos} sólido(s)` : ""} · ${stats.triCount.toLocaleString("es-ES")} triángulos`,
       };
       setExtracted(data);
@@ -238,9 +316,13 @@ function Cad3DCard({ onApply }) {
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <window.DatoExtraido label="Volumen" value={extracted.volumen_cm3} suffix="cm³" />
+            <window.DatoExtraido label="Área proyectada" value={extracted.area_proyectada_cm2} suffix="cm²" />
             <window.DatoExtraido label="Ancho" value={extracted.ancho_mm} suffix="mm" />
             <window.DatoExtraido label="Largo" value={extracted.largo_mm} suffix="mm" />
             <window.DatoExtraido label="Alto" value={extracted.alto_mm} suffix="mm" />
+          </div>
+          <div style={{ fontSize: 10, color: "#94a3b8" }}>
+            El área proyectada (no ancho×largo) es la que se usa para calcular la fuerza de cierre — respeta huecos y formas no rectangulares.
           </div>
           {extracted.notas && (
             <div style={{ padding: "8px 10px", background: "#f1f5f9", borderRadius: 6, fontSize: 11, color: "#475569", fontStyle: "italic" }}>

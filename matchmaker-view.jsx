@@ -77,7 +77,7 @@ const worstStatus = (...sts) => {
 // ═══════════════════════════════════════════════════════════════
 // MAIN
 // ═══════════════════════════════════════════════════════════════
-function MatchmakerView({ s, onSelectMachine, selectedMachineName }) {
+function MatchmakerView({ s, onSelectMachine, selectedMachineName, onVerFicha }) {
   const [compareIds, setCompareIds] = React.useState([]);
   const kFilter = s.tipoInyeccion;
   const setKFilter = s.setTipoInyeccion;
@@ -116,6 +116,7 @@ function MatchmakerView({ s, onSelectMachine, selectedMachineName }) {
               setExpandedId={setExpandedId}
               onSelectMachine={onSelectMachine}
               selectedMachineName={selectedMachineName}
+              onVerFicha={onVerFicha}
             />
           </>
         ) : (
@@ -150,10 +151,31 @@ function Sidebar({ s, kFilter, setKFilter }) {
 
         <div>
           <div style={{ fontSize: 10, fontWeight: 700, color: "#6366f1", letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 8 }}>Localización</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <div><L>Planta</L><select style={selStyle} value={s.ubicacion} onChange={e => s.setUbicacion(e.target.value)}>{window.UBICACIONES.map(u => <option key={u}>{u}</option>)}</select></div>
-            <div><L>Sala</L><select style={selStyle} value={s.celula} onChange={e => s.setCelula(e.target.value)}>{window.CELULAS.map(c => <option key={c}>{c}</option>)}</select></div>
+          <div style={{ display: "grid", gridTemplateColumns: s.ubicacion === "CLIENTE" ? "1fr" : "1fr 1fr", gap: 8 }}>
+            <div><L>Planta</L>
+              <select style={selStyle} value={s.ubicacion} onChange={e => s.setUbicacion(e.target.value)}>
+                {window.UBICACIONES.map(u => <option key={u}>{u}</option>)}
+                <option value="CLIENTE">CLIENTE</option>
+              </select>
+            </div>
+            {s.ubicacion !== "CLIENTE" && (
+              <div><L>Sala</L><select style={selStyle} value={s.celula} onChange={e => s.setCelula(e.target.value)}>{window.CELULAS.map(c => <option key={c}>{c}</option>)}</select></div>
+            )}
           </div>
+          {s.ubicacion === "CLIENTE" && (
+            <div style={{ marginTop: 10, padding: "12px", background: "#fff8f0", borderRadius: 10, border: "1px solid #fed7aa" }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: "#ea580c", letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 8 }}>Datos de la máquina</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div><L>Nombre cliente</L><input style={baseInput} type="text" value={s.clienteNombre} onChange={e => s.setClienteNombre(e.target.value)} placeholder="Nombre del cliente" /></div>
+                <div><L>Descripción máquina</L><input style={baseInput} type="text" value={s.clienteDesc} onChange={e => s.setClienteDesc(e.target.value)} placeholder="Nombre o referencia" /></div>
+                <div><L suf="Tm">Fuerza de cierre</L><input style={baseInput} type="number" value={s.clienteFuerzaCierre} onChange={e => s.setClienteFuerzaCierre(e.target.value)} placeholder="0" /></div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                  <div><L suf="mm">Diám. husillo</L><input style={baseInput} type="number" value={s.clienteDiametroHusillo} onChange={e => s.setClienteDiametroHusillo(e.target.value)} placeholder="0" /></div>
+                  <div><L suf="mm">Carrera máx.</L><input style={baseInput} type="number" value={s.clienteCarreraMax} onChange={e => s.setClienteCarreraMax(e.target.value)} placeholder="0" /></div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div>
@@ -252,9 +274,27 @@ function Sidebar({ s, kFilter, setKFilter }) {
           )}
         </div>
 
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: "#64748b", marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>Idioma del informe</div>
+          <div style={{ display: "flex", gap: 6, background: "#f1f5f9", borderRadius: 8, padding: 3 }}>
+            {[{ k: "es", flag: "🇪🇸", label: "Español" }, { k: "en", flag: "🇬🇧", label: "English" }].map(o => {
+              const a = s.idioma === o.k;
+              return <button key={o.k} onClick={() => s.setIdioma(o.k)} style={{
+                flex: 1, padding: "7px 4px", border: "none", borderRadius: 7,
+                background: a ? "#fff" : "transparent", color: a ? "#0f172a" : "#64748b",
+                fontSize: 12, fontWeight: a ? 700 : 500, cursor: "pointer",
+                boxShadow: a ? "0 1px 4px -1px rgba(0,0,0,0.1)" : "none",
+                transition: "all .15s ease", display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
+              }}><span style={{ fontSize: 16 }}>{o.flag}</span>{o.label}</button>;
+            })}
+          </div>
+        </div>
+
         <button onClick={() => {
           if (!s.pesoInyectadaN || s.pesoInyectadaN <= 0) {
-            alert("Introduce primero los datos de la pieza (volumen, ancho, largo, cavidades) para generar el informe.");
+            alert(s.idioma === "en"
+              ? "Enter part data first (volume, width, length, cavities) to generate the report."
+              : "Introduce primero los datos de la pieza (volumen, ancho, largo, cavidades) para generar el informe.");
             return;
           }
           window.print();
@@ -263,7 +303,9 @@ function Sidebar({ s, kFilter, setKFilter }) {
           color: "#fff", border: "none", borderRadius: 10,
           fontSize: 12, fontWeight: 700, cursor: "pointer", letterSpacing: 0.6,
           boxShadow: "0 4px 12px -4px rgba(5,150,105,0.4)", transition: "all .2s ease",
-        }} onMouseEnter={e => { e.target.style.transform = "translateY(-1px)"; }} onMouseLeave={e => { e.target.style.transform = ""; }}>Exportar PDF</button>
+        }} onMouseEnter={e => { e.target.style.transform = "translateY(-1px)"; }} onMouseLeave={e => { e.target.style.transform = ""; }}>
+          {s.idioma === "en" ? "Export PDF" : "Exportar PDF"}
+        </button>
       </div>
     </aside>
   );
@@ -505,7 +547,7 @@ function Cp({ label, value, status }) {
 // ═══════════════════════════════════════════════════════════════
 // MACHINE LIST PANEL
 // ═══════════════════════════════════════════════════════════════
-function MachineListPanel({ sorted, compareIds, toggleCompare, activeTab, setActiveTab, expandedId, setExpandedId, onSelectMachine, selectedMachineName }) {
+function MachineListPanel({ sorted, compareIds, toggleCompare, activeTab, setActiveTab, expandedId, setExpandedId, onSelectMachine, selectedMachineName, onVerFicha }) {
   const CATS = [
     { key: "all", label: `Todas (${sorted.length})` },
     { key: "good", label: `Óptimas (${sorted.filter(x => x.score > 50).length})` },
@@ -555,7 +597,7 @@ function MachineListPanel({ sorted, compareIds, toggleCompare, activeTab, setAct
               <div
                 onClick={() => setExpandedId(isExpanded ? null : m.maquina)}
                 style={{
-                  display: "grid", gridTemplateColumns: "40px 1fr 80px 90px 70px 80px 80px 90px",
+                  display: "grid", gridTemplateColumns: "40px 1fr 80px 90px 70px 80px 80px 90px 36px",
                   alignItems: "center", gap: 8, padding: "9px 14px", cursor: "pointer",
                 }}
               >
@@ -584,6 +626,18 @@ function MachineListPanel({ sorted, compareIds, toggleCompare, activeTab, setAct
                   color: selectedMachineName === m.maquina ? "#fff" : "#6366f1",
                   transition: "all .15s ease",
                 }}>{selectedMachineName === m.maquina ? "✓ SELEC." : "SELECCIONAR"}</button>
+                {m.fichaNumero && onVerFicha ? (
+                  <button
+                    onClick={e => { e.stopPropagation(); onVerFicha(m.fichaNumero); }}
+                    title="Ver ficha técnica"
+                    style={{
+                      width: 30, height: 30, borderRadius: 6, cursor: "pointer",
+                      border: "1px solid #c7d2fe", background: "#eef2ff", color: "#4f46e5",
+                      fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center",
+                    }}>
+                    📋
+                  </button>
+                ) : <div />}
               </div>
 
               {/* Expanded details */}

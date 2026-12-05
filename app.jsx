@@ -1,25 +1,17 @@
 function App() {
-  const [tab, setTab] = React.useState("dashboard"); // dashboard | plano | maquina
+  const [tab, setTab] = React.useState("dashboard"); // dashboard | plano | maquina | fichas
   const s = window.useProcesoState();
   const [selectedMachineName, setSelectedMachineName] = React.useState(null);
+  const [fichaObjetivo, setFichaObjetivo] = React.useState(null);
 
-  // Compute recommended machine for print
-  const kFilter = s.tipoInyeccion;
-  const filtered = kFilter === "2K" ? window.INYECTORAS.filter(m => m.dosKa === "SI") : window.INYECTORAS;
-  const filteredResults = filtered
-    .filter(m => m.ubicacion === s.ubicacion && m.celula === s.celula)
-    .map(maq => {
-      if (kFilter === "2K") {
-        const c1Ctx = { densidad: s.c1.densidad, tiempoMaxMaterial: s.c1.tiempoMaxMaterial, pesoInyectada: s.c1.pesoInyectadaN, tCiclo: s.tCicloN, volumen: s.c1.volumenN, nCavidades: s.c1.nCavN };
-        const c2Ctx = { densidad: s.c2.densidad, tiempoMaxMaterial: s.c2.tiempoMaxMaterial, pesoInyectada: s.c2.pesoInyectadaN, tCiclo: s.tCicloN, volumen: s.c2.volumenN, nCavidades: s.c1.nCavN };
-        const res = window.calcularInyectora2K(maq, c1Ctx, c2Ctx, s.fuerzaCierre);
-        return { maquina: maq, res, score: window.scoreMaquina2K(res) };
-      }
-      const ctx = { densidad: s.c1.densidad, tiempoMaxMaterial: s.c1.tiempoMaxMaterial, pesoInyectada: s.c1.pesoInyectadaN, tCiclo: s.tCicloN, volumen: s.c1.volumenN, nCavidades: s.c1.nCavN, fuerzaCierreNecesaria: s.fuerzaCierre };
-      const res = window.calcularInyectora(maq, ctx);
-      return { maquina: maq, res, score: window.scoreMaquina(res) };
-    })
-    .sort((a, b) => b.score - a.score);
+  const onVerFicha = (fichaNumero) => {
+    if (!fichaNumero) return;
+    setFichaObjetivo(fichaNumero);
+    setTab("fichas");
+  };
+
+  // Usa s.resultados (ya incluye la máquina CLIENTE si está seleccionada)
+  const filteredResults = [...s.resultados].sort((a, b) => b.score - a.score);
   const top = filteredResults[0];
   const selectedItem = selectedMachineName
     ? filteredResults.find(item => item.maquina.maquina === selectedMachineName) || top
@@ -37,6 +29,10 @@ function App() {
     if (data.peso_inyectada_g != null && (data.volumen_cm3 == null)) {
       s.setPesoInyectada(String(data.peso_inyectada_g));
     }
+    // Área proyectada real (solo viene del CAD 3D): sustituye a ancho×largo en la fuerza
+    // de cierre. Se limpia si se aplica un análisis sin este dato (p.ej. plano 2D con IA),
+    // para no dejar pegada el área de un CAD anterior.
+    s.setAreaPiezaCad(data.area_proyectada_cm2 != null ? String(data.area_proyectada_cm2) : "");
     setTab("maquina");
   };
 
@@ -71,13 +67,15 @@ function App() {
           {tabBtn("dashboard", "🏠 Inicio")}
           {tabBtn("plano", "📐 Plano")}
           {tabBtn("maquina", "⚙ Selector de máquina")}
+          {tabBtn("fichas", "📋 Fichas técnicas")}
         </div>
       </header>
 
       <main style={{ flex: 1, background: tab === "dashboard" ? "#f8fafc" : "transparent" }} className="no-print">
-        {tab === "dashboard" && <window.DashboardHome onGoToMaquina={() => setTab("maquina")} />}
+        {tab === "dashboard" && <window.DashboardHome onGoToMaquina={() => setTab("maquina")} onGoToPlano={() => setTab("plano")} />}
         {tab === "plano" && <window.PlanoTab onApply={onApplyExtracted} onGoToMaquina={() => setTab("maquina")} />}
-        {tab === "maquina" && <window.MatchmakerView s={s} onSelectMachine={(item) => setSelectedMachineName(item.maquina.maquina)} selectedMachineName={selectedMachineName} />}
+        {tab === "maquina" && <window.MatchmakerView s={s} onSelectMachine={(item) => setSelectedMachineName(item.maquina.maquina)} selectedMachineName={selectedMachineName} onVerFicha={onVerFicha} />}
+        {tab === "fichas" && <window.SpecsView initialNumero={fichaObjetivo} />}
       </main>
 
       {/* Print-only report */}

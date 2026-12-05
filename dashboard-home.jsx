@@ -191,128 +191,8 @@ function ActionCard({ icon, title, desc, gradient, onClick, badge }) {
   );
 }
 
-// ─── Timeline de pasos ───
-function StepTimeline({ steps, onStepClick }) {
-  return (
-    <div style={{
-      background: "#fff",
-      borderRadius: 20,
-      border: "1px solid #eef2f6",
-      padding: "24px 28px",
-      position: "relative",
-      overflow: "hidden",
-    }}>
-      {/* Background decorative circle */}
-      <div style={{
-        position: "absolute", top: -40, right: -40,
-        width: 160, height: 160, borderRadius: "50%",
-        background: "linear-gradient(135deg, #6366f110, #4f46e508)",
-        pointerEvents: "none",
-      }} />
-
-      <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: "#6366f1", letterSpacing: 1, textTransform: "uppercase", marginBottom: 6 }}>
-          ⚡ Cómo funciona
-        </div>
-        <h3 style={{ fontSize: 18, fontWeight: 700, color: "#0f172a", margin: "0 0 20px 0" }}>
-          Tres pasos simples
-        </h3>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-          {steps.map((step, i) => (
-            <div key={i} style={{
-              display: "flex", gap: 16,
-              padding: i < steps.length - 1 ? "0 0 16px 0" : 0,
-              position: "relative",
-            }}>
-              {/* Timeline line */}
-              {i < steps.length - 1 && (
-                <div style={{
-                  position: "absolute", left: 15, top: 32,
-                  width: 2, height: "calc(100% - 16px)",
-                  background: "linear-gradient(180deg, #6366f1, #6366f130)",
-                }} />
-              )}
-              {/* Step number */}
-              <div style={{
-                width: 32, height: 32, borderRadius: 999,
-                background: "linear-gradient(135deg, #6366f1, #4f46e5)",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: 12, fontWeight: 800, color: "#fff",
-                flexShrink: 0, position: "relative", zIndex: 1,
-              }}>
-                {i + 1}
-              </div>
-              <div style={{ flex: 1, paddingTop: 4 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
-                  {step.title}
-                </div>
-                <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-                  {step.desc}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <button
-          onClick={() => onStepClick && onStepClick()}
-          onMouseEnter={e => { e.target.style.transform = "translateY(-1px)"; }}
-          onMouseLeave={e => { e.target.style.transform = ""; }}
-          style={{
-            marginTop: 20, padding: "12px 24px", width: "100%",
-            background: "linear-gradient(135deg, #6366f1, #4f46e5)",
-            color: "#fff", border: "none", borderRadius: 12,
-            fontSize: 13, fontWeight: 700, cursor: "pointer",
-            letterSpacing: 0.6,
-            boxShadow: "0 8px 24px -8px rgba(99,102,241,0.5)",
-            transition: "all .2s ease",
-          }}>
-          COMENZAR AHORA →
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Hero Section ───
-function HeroParticles() {
-  const [particles] = React.useState(() => {
-    return Array.from({ length: 20 }, (_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      size: 2 + Math.random() * 4,
-      speed: 0.3 + Math.random() * 0.7,
-      delay: Math.random() * 5,
-    }));
-  });
-
-  return (
-    <div style={{
-      position: "absolute", inset: 0, overflow: "hidden",
-      pointerEvents: "none",
-      zIndex: 0,
-    }}>
-      {particles.map(p => (
-        <div key={p.id} style={{
-          position: "absolute",
-          left: `${p.x}%`,
-          top: `${p.y}%`,
-          width: p.size,
-          height: p.size,
-          borderRadius: "50%",
-          background: "rgba(255,255,255,0.3)",
-          animation: `float-particle ${4 + p.speed}s ease-in-out ${p.delay}s infinite alternate`,
-          boxShadow: `0 0 ${p.size * 2}px rgba(255,255,255,0.2)`,
-        }} />
-      ))}
-    </div>
-  );
-}
-
 // ─── DashboardHome ───
-function DashboardHome({ onGoToMaquina }) {
+function DashboardHome({ onGoToMaquina, onGoToPlano }) {
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => { setMounted(true); }, []);
 
@@ -320,12 +200,6 @@ function DashboardHome({ onGoToMaquina }) {
   const numMateriales = window.MATERIALES.length;
   const numUbicaciones = window.UBICACIONES.length;
   const num2K = window.INYECTORAS.filter(m => m.dosKa === "SI").length;
-
-  const steps = [
-    { title: "Sube un plano o introduce medidas", desc: "Carga un PDF, imagen, CAD 3D o introduce los datos manualmente" },
-    { title: "La IA analiza y calcula", desc: "Extrae dimensiones, material y calcula la fuerza de cierre necesaria" },
-    { title: "Recibe la máquina ideal", desc: "Comparamos con todas las máquinas disponibles y te recomendamos la mejor opción" },
-  ];
 
   return (
     <div style={{
@@ -335,10 +209,6 @@ function DashboardHome({ onGoToMaquina }) {
       transition: "all .6s cubic-bezier(.2,.8,.2,1)",
     }}>
       <style>{`
-        @keyframes float-particle {
-          0% { transform: translateY(0) translateX(0); }
-          100% { transform: translateY(-30px) translateX(10px); }
-        }
         @keyframes pulse-glow {
           0%, 100% { box-shadow: 0 0 20px -4px rgba(99,102,241,0.3); }
           50% { box-shadow: 0 0 40px -4px rgba(99,102,241,0.6); }
@@ -353,104 +223,10 @@ function DashboardHome({ onGoToMaquina }) {
         }
       `}</style>
 
-      {/* ─── HERO SECTION ─── */}
-      <div style={{
-        position: "relative",
-        background: "linear-gradient(135deg, #1e1b4b 0%, #312e81 30%, #3730a3 60%, #1e3a8a 100%)",
-        padding: "60px 40px 50px",
-        borderRadius: 24,
-        margin: "24px 28px",
-        overflow: "hidden",
-      }}>
-        <HeroParticles />
-
-        {/* Decorative gradient blobs */}
-        <div style={{
-          position: "absolute", top: -100, left: -100,
-          width: 400, height: 400, borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(129,140,248,0.15), transparent 60%)",
-          pointerEvents: "none",
-        }} />
-        <div style={{
-          position: "absolute", bottom: -80, right: -80,
-          width: 350, height: 350, borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(52,211,153,0.12), transparent 60%)",
-          pointerEvents: "none",
-        }} />
-
-        <div style={{ position: "relative", zIndex: 2 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
-            <span style={{
-              display: "inline-flex", alignItems: "center", gap: 5,
-              padding: "5px 14px",
-              background: "rgba(255,255,255,0.12)",
-              backdropFilter: "blur(10px)",
-              borderRadius: 999,
-              color: "#a5b4fc", fontSize: 11, fontWeight: 600,
-              letterSpacing: 0.5,
-            }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#34d399", display: "inline-block" }} />
-              Sistema activo
-            </span>
-          </div>
-
-          <h1 style={{
-            fontSize: 42, fontWeight: 800, color: "#fff",
-            margin: 0, lineHeight: 1.1, letterSpacing: -1,
-          }}>
-            Proceso Inyección
-          </h1>
-          <p style={{
-            fontSize: 16, color: "#a5b4fc", marginTop: 12,
-            maxWidth: 500, lineHeight: 1.5,
-          }}>
-            Selecciona la máquina de inyección óptima para tus piezas plásticas.
-            Analiza planos con IA, calcula fuerza de cierre y compara máquinas en segundos.
-          </p>
-
-          {/* CTAs */}
-          <div style={{ display: "flex", gap: 12, marginTop: 28 }}>
-            <button
-              onClick={onGoToMaquina}
-              onMouseEnter={e => { e.target.style.transform = "translateY(-2px)"; e.target.style.boxShadow = "0 12px 28px -8px rgba(99,102,241,0.55)"; }}
-              onMouseLeave={e => { e.target.style.transform = ""; e.target.style.boxShadow = ""; }}
-              style={{
-                padding: "14px 32px",
-                background: "linear-gradient(135deg, #6366f1, #4f46e5)",
-                color: "#fff", border: "none", borderRadius: 12,
-                fontSize: 14, fontWeight: 700, cursor: "pointer",
-                letterSpacing: 0.5,
-                boxShadow: "0 8px 24px -8px rgba(99,102,241,0.4)",
-                transition: "all .2s ease",
-              }}>
-              ⚙️ SELECTOR DE MÁQUINA
-            </button>
-            <button
-              onClick={() => {
-                const el = document.querySelector("[data-explore]");
-                if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-              style={{
-                padding: "14px 24px",
-                background: "rgba(255,255,255,0.1)",
-                backdropFilter: "blur(10px)",
-                color: "#e0e7ff", border: "1px solid rgba(255,255,255,0.15)",
-                borderRadius: 12, fontSize: 14, fontWeight: 600,
-                cursor: "pointer", letterSpacing: 0.3,
-                transition: "all .2s ease",
-              }}
-              onMouseEnter={e => { e.target.style.background = "rgba(255,255,255,0.18)"; }}
-              onMouseLeave={e => { e.target.style.background = "rgba(255,255,255,0.1)"; }}>
-              EXPLORAR ↓
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* ─── STATS ROW ─── */}
       <div style={{
         display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12,
-        margin: "0 28px 20px",
+        margin: "24px 28px 20px",
       }}>
         <StatCard icon="🏭" label="Máquinas disponibles" value={numMaquinas} color="#6366f1" sublabel="en 4 plantas" />
         <StatCard icon="🧪" label="Materiales compatibles" value={numMateriales} color="#059669" sublabel="con propiedades" />
@@ -459,7 +235,7 @@ function DashboardHome({ onGoToMaquina }) {
       </div>
 
       {/* ─── MAIN GRID ─── */}
-      <div data-explore style={{
+      <div style={{
         display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14,
         margin: "0 28px 28px",
       }}>
@@ -478,12 +254,7 @@ function DashboardHome({ onGoToMaquina }) {
           desc="Sube un PDF o imagen de tu plano técnico y la IA extraerá automáticamente las dimensiones y el material."
           gradient={{ start: "#059669", end: "#10b981" }}
           badge="Nuevo"
-          onClick={() => {
-            const input = document.createElement("input");
-            input.type = "file";
-            input.accept = "image/*,application/pdf";
-            input.click();
-          }}
+          onClick={onGoToPlano}
         />
         <ActionCard
           icon="🧊"
@@ -491,17 +262,15 @@ function DashboardHome({ onGoToMaquina }) {
           desc="Sube archivos STL, STEP o IGES y calcula volumen y dimensiones reales directamente desde la geometría 3D."
           gradient={{ start: "#ea580c", end: "#f97316" }}
           badge="Avanzado"
-          onClick={() => {}}
+          onClick={onGoToPlano}
         />
       </div>
 
-      {/* ─── BOTTOM ROW: Timeline + Info ─── */}
+      {/* ─── BOTTOM ROW: Info ─── */}
       <div style={{
-        display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14,
+        display: "grid", gridTemplateColumns: "1fr", gap: 14,
         margin: "0 28px 28px",
       }}>
-        <StepTimeline steps={steps} onStepClick={onGoToMaquina} />
-
         {/* Info card */}
         <div style={{
           background: "linear-gradient(135deg, #f0fdf4, #fff)",

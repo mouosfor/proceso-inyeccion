@@ -63,6 +63,9 @@ function useProcesoState() {
   const [largoPieza, setLargoPieza] = React.useState("");
   const [nCavidades, setNCavidades] = React.useState("");
   const [espesor, setEspesor] = React.useState("");
+  // Área proyectada real (cm², por cavidad) calculada desde un CAD 3D — cuando está
+  // presente, sustituye a ancho×largo en la fuerza de cierre (respeta huecos/formas no rectangulares).
+  const [areaPiezaCad, setAreaPiezaCad] = React.useState("");
 
   // Componente 2 (solo se usa en 2K) — cavidades se hereda de componente 1
   const [materialNombre2, setMaterialNombre2] = React.useState("TPE");
@@ -71,6 +74,15 @@ function useProcesoState() {
   const [anchoPieza2, setAnchoPieza2] = React.useState("");
   const [largoPieza2, setLargoPieza2] = React.useState("");
   const [espesor2, setEspesor2] = React.useState("");
+
+  const [idioma, setIdioma] = React.useState("es"); // "es" | "en"
+
+  // Máquina cliente (cuando ubicacion === "CLIENTE")
+  const [clienteNombre, setClienteNombre] = React.useState("");
+  const [clienteDesc, setClienteDesc] = React.useState("");
+  const [clienteFuerzaCierre, setClienteFuerzaCierre] = React.useState("");
+  const [clienteDiametroHusillo, setClienteDiametroHusillo] = React.useState("");
+  const [clienteCarreraMax, setClienteCarreraMax] = React.useState("");
 
   // Detalles del molde (afectan a la fuerza de cierre)
   const [superficieColada, setSuperficieColada] = React.useState("");        // mm² del sistema de colada
@@ -96,19 +108,26 @@ function useProcesoState() {
     return (sCm * sCm / (Math.PI * Math.PI * alpha)) * Math.log(ratio);
   };
 
-  // Helper: deriva los números de un componente
-  const computeComp = (matName, vol, peso, ancho, largo, cav, espesorMm) => {
+  // Helper: deriva los números de un componente.
+  // areaOverrideCm2 (opcional): área proyectada real por cavidad, del CAD 3D — si viene
+  // informada, sustituye a ancho×largo (que solo es una aproximación por rectángulo).
+  const computeComp = (matName, vol, peso, ancho, largo, cav, espesorMm, areaOverrideCm2) => {
     const m = window.MATERIALES.find(x => x.material === matName);
     const dens = m?.densidad ?? 0;
     const tmax = m?.tiempoMax ?? null;
     const press = m?.presionEspecifica ?? 375;
     const volN = parseFloat(vol) || 0;
-    const pesoN = volN > 0 && dens ? volN * dens : (parseFloat(peso) || 0);
     const cavN = parseFloat(cav) || 0;
+    // Volumen/peso introducidos son por cavidad; el peso inyectado real por disparo
+    // es el de una cavidad × nº de cavidades (igual que ya hace el área proyectada).
+    const pesoUnitario = volN > 0 && dens ? volN * dens : (parseFloat(peso) || 0);
+    const pesoN = cavN > 0 ? pesoUnitario * cavN : pesoUnitario;
     const anchoN = parseFloat(ancho) || 0;
     const largoN = parseFloat(largo) || 0;
     const espN = parseFloat(espesorMm) || 0;
-    const area = cavN > 0 ? ((anchoN * largoN) / 100) * cavN : null;
+    const areaOverrideN = parseFloat(areaOverrideCm2) || 0;
+    const areaUnitaria = areaOverrideN > 0 ? areaOverrideN : (anchoN * largoN) / 100;
+    const area = cavN > 0 ? areaUnitaria * cavN : null;
     const fuerza = area != null ? (area * press) / 1000 : null;
     const tRefrig = computeTRefrig(m, espN);
     return { material: m, densidad: dens, tiempoMaxMaterial: tmax, presionEspecifica: press,
@@ -116,7 +135,7 @@ function useProcesoState() {
       areaPieza: area, fuerzaCierre: fuerza, tiempoRefrigeracion: tRefrig };
   };
 
-  const c1 = computeComp(materialNombre, volumen, pesoInyectada, anchoPieza, largoPieza, nCavidades, espesor);
+  const c1 = computeComp(materialNombre, volumen, pesoInyectada, anchoPieza, largoPieza, nCavidades, espesor, areaPiezaCad);
   // Componente 2 hereda nCavidades del componente 1 (mismo molde)
   const c2 = computeComp(materialNombre2, volumen2, pesoInyectada2, anchoPieza2, largoPieza2, nCavidades, espesor2);
 
@@ -203,9 +222,19 @@ function useProcesoState() {
     volumen: c2.volumenN, nCavidades: c1.nCavN, // cavidades heredadas
   };
 
-  const inyectorasFiltradas = window.INYECTORAS.filter(
-    m => m.ubicacion === ubicacion && m.celula === celula
-  );
+  const clienteMaquinaObj = {
+    ubicacion: "CLIENTE",
+    maquina: clienteDesc || "Máquina cliente",
+    celula: "CLIENTE",
+    marca: "Cliente",
+    tonelaje: parseFloat(clienteFuerzaCierre) || 0,
+    dosKa: "NO",
+    diametroHusillo: parseFloat(clienteDiametroHusillo) || 0,
+    dosisMaxHusillo: parseFloat(clienteCarreraMax) || 0,
+  };
+  const inyectorasFiltradas = ubicacion === "CLIENTE"
+    ? (parseFloat(clienteDiametroHusillo) > 0 && parseFloat(clienteCarreraMax) > 0 ? [clienteMaquinaObj] : [])
+    : window.INYECTORAS.filter(m => m.ubicacion === ubicacion && m.celula === celula);
 
   const resultados = inyectorasFiltradas.map(maq => {
     if (is2K) {
@@ -224,14 +253,20 @@ function useProcesoState() {
   if (bestScore <= -Infinity || pesoInyectadaN <= 0) recomendadaIdx = -1;
 
   return {
+    idioma, setIdioma,
     ubicacion, setUbicacion, celula, setCelula,
+    clienteNombre, setClienteNombre,
+    clienteDesc, setClienteDesc,
+    clienteFuerzaCierre, setClienteFuerzaCierre,
+    clienteDiametroHusillo, setClienteDiametroHusillo,
+    clienteCarreraMax, setClienteCarreraMax,
     tipoInyeccion, setTipoInyeccion,
     tCiclo, setTCiclo,
     // Componente 1
     materialNombre, setMaterialNombre,
     volumen, setVolumen, pesoInyectada, setPesoInyectada,
     anchoPieza, setAnchoPieza, largoPieza, setLargoPieza, nCavidades, setNCavidades,
-    espesor, setEspesor,
+    espesor, setEspesor, areaPiezaCad, setAreaPiezaCad,
     // Componente 2 (cavidades hereda del componente 1)
     materialNombre2, setMaterialNombre2,
     volumen2, setVolumen2, pesoInyectada2, setPesoInyectada2,
