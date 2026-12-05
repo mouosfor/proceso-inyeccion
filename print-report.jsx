@@ -1,535 +1,474 @@
 // ═══════════════════════════════════════════════════════════════
-// PRINT REPORT — Plantilla PDF profesional · ES / EN
+// INFORME PDF — Informe de cumplimiento de máquina (A4, una página) · ES / EN
 // ═══════════════════════════════════════════════════════════════
 
-const { fmt, fmtPct } = window;
-
-const C = {
-  ok:    "#0d7a3a",
-  warn:  "#d49100",
-  high:  "#c92a2a",
-  low:   "#5560d4",
-  neutral: "#adb5bd",
-};
-const CBg = {
-  ok:    "#e7f6ec",
-  warn:  "#fff5e0",
-  high:  "#fde8e8",
-  low:   "#eef0fb",
-  neutral: "#f1f3f5",
-};
+let LOC = "es-ES";
+// Formato numérico según el idioma del informe (LOC se fija al renderizar)
+const fmtR = (n, dec = 2) => (n == null || !isFinite(n)) ? "—" : n.toLocaleString(LOC, { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
 const TRANS = {
   es: {
-    informeTecnico: "Informe técnico",
-    procesoInyeccion: "Proceso Inyección",
-    cumplimiento: "Cumplimiento de máquina",
-    planta: "Planta",
-    sala: "Sala",
-    tipoInyeccion: "Tipo de inyección",
-    tiempoCiclo: "Tiempo de ciclo",
-    tipo1K: "1K · Material único",
-    tipo2K: "2K · Bi-material",
-    seg: "seg",
-    datosPieza: "Datos de la pieza",
-    comp1: "Componente 1",
-    comp2: "Componente 2",
-    lblMaterial: "Material:",
-    lblPeso: "Peso:",
-    lblVolumen: "Volumen:",
-    lblPesoIny: "Peso inyectada:",
-    pesoTotal: "Peso total inyectado",
-    maquinaSeleccionada: "★ Máquina seleccionada",
+    titulo: "Informe de cumplimiento de máquina",
+    sub: "Proceso de inyección",
+    ref: "Ref.",
+    fecha: "Fecha",
+    dictamen: "Dictamen",
+    veredicto: { ok: "Apta", obs: "Apta con observaciones", no: "No apta" },
+    veredictoTxt: {
+      ok: "La máquina cumple todos los criterios de verificación para la pieza indicada.",
+      obs: "La máquina puede producir la pieza, pero hay criterios fuera del rango recomendado. Ver observaciones.",
+      no: "La máquina no cumple al menos un criterio crítico. No se recomienda para esta pieza.",
+    },
     tonelaje: "Tonelaje",
-    husilloPpal: "Husillo principal",
-    husilloSec: "Husillo secundario",
-    carreraMax: "carrera máx",
-    fCierreComb: "F. cierre / Tonelaje · combinada",
-    fCierreNec: "Fuerza de cierre necesaria",
-    disponibles: "disponibles",
-    utilizacion: "Utilización",
-    permanencia: "Permanencia",
-    dosisReal: "Dosis real",
-    fCierre: "F.cierre",
-    analisis: "⚠ Análisis de la máquina",
-    porqueTitle: "¿Por qué esta máquina?",
-    informeGen: "Informe generado el",
-    min: "min",
-    util_ok: (p) => `La utilización del husillo es del ${p}%, dentro del rango óptimo (35-80%), lo que garantiza un aprovechamiento eficiente del material.`,
-    util_bajo_warn: (p) => `⚠ La utilización del husillo es del ${p}%, por debajo del rango óptimo (35-80%). Se recomienda considerar una máquina con husillo de menor diámetro.`,
-    util_bajo_high: (p) => `⚠ La utilización del husillo es del ${p}%, muy por debajo del rango óptimo (35-80%). La pieza es demasiado pequeña para el husillo de esta máquina.`,
-    util_alto: (p) => `⚠ La utilización del husillo es del ${p}%, por encima del rango óptimo (35-80%). Existe riesgo de degradación del material por cizalla excesiva.`,
-    perm_ok: (p, mx) => `El tiempo de permanencia (${p} min) no supera el máximo recomendado para el material (${mx} min), asegurando la integridad del polímero.`,
-    perm_warn: (p, mx) => `⚠ El tiempo de permanencia (${p} min) supera ligeramente el máximo recomendado (${mx} min). Se recomienda monitorizar el proceso.`,
-    perm_high: (p, mx) => `✖ El tiempo de permanencia (${p} min) supera significativamente el máximo recomendado (${mx} min). Riesgo de degradación térmica del material.`,
-    ld_ok: (v) => `La relación L/D (${v}) está dentro del rango óptimo (1-3), garantizando una correcta plastificación y homogeneidad del fundido.`,
-    ld_warn: (v) => `⚠ La relación L/D (${v}) está fuera del rango óptimo (1-3). La plastificación puede verse afectada.`,
-    ld_high: (v) => `✖ La relación L/D (${v}) está muy fuera del rango recomendado (1-3). La calidad de plastificación puede ser deficiente.`,
-    ton_over: (nec, cap) => `✖ La fuerza de cierre necesaria (${nec} t) supera la capacidad de la máquina (${cap} t). ¡La máquina NO puede cerrar el molde!`,
-    ton_warn: (nec, cap, p) => `⚠ La fuerza de cierre necesaria (${nec} t) está muy ajustada (${p}% de ${cap} t). Riesgo de rebabas.`,
-    ton_ok: (nec, cap, p) => `La fuerza de cierre necesaria (${nec} t) representa un ${p}% de la capacidad de la máquina (${cap} t), con suficiente margen de seguridad.`,
-    ton_low: (nec, cap, p) => `La fuerza de cierre necesaria (${nec} t) solo utiliza un ${p}% de la capacidad de la máquina (${cap} t). La máquina está sobredimensionada.`,
-    is2K_text: (d1, d2) => `La máquina dispone de dos husillos independientes (${d1} mm y ${d2} mm), permitiendo el procesamiento simultáneo de dos materiales diferentes en un mismo ciclo.`,
-    explicacion_default: "La máquina seleccionada cumple con los requisitos de capacidad, dimensionales y de proceso para la pieza especificada.",
+    s1: "Datos de partida",
+    s2: "Máquina",
+    s3: "Verificación",
+    s4: "Observaciones",
+    planta: "Planta", sala: "Sala", cliente: "Cliente",
+    tipo: "Tipo de inyección", tipo1K: "1K, un material", tipo2K: "2K, bimaterial",
+    material: "Material", comp1: "Componente 1", comp2: "Componente 2",
+    volumen: "Volumen por cavidad", pesoIny: "Peso inyectada", pesoTotal: "Peso inyectada total",
+    dimensiones: "Ancho × largo", cavidades: "Cavidades", espesor: "Espesor máximo",
+    area: "Área proyectada total", ciclo: "Tiempo de ciclo", cicloEst: "estimado", piezasHora: "Producción",
+    piezasHoraU: "piezas/h",
+    maquina: "Máquina", marca: "Fabricante", husillo: "Husillo", husilloPpal: "Husillo principal", husilloSec: "Husillo secundario",
+    carrera: "Carrera máxima", dosisMax: "Dosis máxima",
+    criterio: "Criterio", valor: "Valor", referencia: "Referencia", resultado: "Resultado",
+    cUtil: "Utilización del husillo", cPerm: "Tiempo de permanencia", cLD: "Relación L/D", cTon: "Fuerza de cierre",
+    cDosis: "Dosis real",
+    refUtil: "35–80 %", refPerm: (mx) => `≤ ${mx} min`, refLD: "1–3", refTon: "50–90 % del tonelaje",
+    st: { ok: "Conforme", obs: "Revisar", no: "No conforme", na: "Sin datos" },
+    desglose: "Desglose de la fuerza de cierre",
+    dPieza: "Pieza", dColada: "Colada", dCorr: "Correderas", dCoef: "coeficiente de seguridad",
+    de: "de",
+    elaborado: "Elaborado por", revisado: "Revisado por",
+    pie: "Cálculo orientativo. Validar con prueba de molde antes de liberar el proceso.",
+    pagina: "Página 1 de 1",
+    min: "min", s: "s",
+    restoOk: (n) => n === 1 ? "El resto de criterios es conforme." : `Los otros ${n} criterios son conformes.`,
+    todoOk: "Todos los criterios están dentro del rango recomendado.",
+    obs: {
+      util_ok: (p) => `Utilización del husillo del ${p} %, dentro del rango recomendado.`,
+      util_bajo: (p) => `Utilización del husillo del ${p} %, por debajo del 35 %. El material permanece más tiempo en el cilindro; valorar una máquina con husillo menor.`,
+      util_muy_bajo: (p) => `Utilización del husillo del ${p} %, muy por debajo del 35 %. La pieza es pequeña para este husillo.`,
+      util_alto: (p) => `Utilización del husillo del ${p} %, por encima del 80 %. Riesgo de no completar la inyectada y de plastificación irregular.`,
+      perm_ok: (p, mx) => `Permanencia de ${p} min, por debajo del máximo del material (${mx} min).`,
+      perm_warn: (p, mx) => `Permanencia de ${p} min, ligeramente por encima del máximo del material (${mx} min). Vigilar degradación.`,
+      perm_high: (p, mx) => `Permanencia de ${p} min, muy por encima del máximo del material (${mx} min). Riesgo de degradación térmica.`,
+      perm_na: "Sin tiempo de ciclo no se puede calcular la permanencia del material.",
+      ld_ok: (v) => `Relación L/D de ${v}, dentro del rango recomendado.`,
+      ld_warn: (v) => `Relación L/D de ${v}, fuera del rango 1–3. La plastificación puede verse afectada.`,
+      ld_high: (v) => `Relación L/D de ${v}, muy fuera del rango 1–3. Plastificación deficiente probable.`,
+      ton_over: (nec, cap) => `La fuerza de cierre necesaria (${nec} t) supera el tonelaje de la máquina (${cap} t). La máquina no puede mantener el molde cerrado.`,
+      ton_warn: (nec, cap, p) => `La fuerza de cierre necesaria (${nec} t) es el ${p} % del tonelaje (${cap} t). Margen escaso; riesgo de rebaba.`,
+      ton_ok: (nec, cap, p) => `La fuerza de cierre necesaria (${nec} t) es el ${p} % del tonelaje (${cap} t).`,
+      ton_low: (nec, cap, p) => `La fuerza de cierre necesaria (${nec} t) es solo el ${p} % del tonelaje (${cap} t). Máquina sobredimensionada en cierre.`,
+      dosK: (d1, d2) => `Máquina bimaterial con dos husillos independientes (Ø${d1} mm y Ø${d2} mm). El componente de mayor volumen se asigna al husillo principal.`,
+    },
   },
   en: {
-    informeTecnico: "Technical report",
-    procesoInyeccion: "Injection Process",
-    cumplimiento: "Machine compliance",
-    planta: "Plant",
-    sala: "Room",
-    tipoInyeccion: "Injection type",
-    tiempoCiclo: "Cycle time",
-    tipo1K: "1K · Single material",
-    tipo2K: "2K · Bi-material",
-    seg: "sec",
-    datosPieza: "Part data",
-    comp1: "Component 1",
-    comp2: "Component 2",
-    lblMaterial: "Material:",
-    lblPeso: "Weight:",
-    lblVolumen: "Volume:",
-    lblPesoIny: "Shot weight:",
-    pesoTotal: "Total shot weight",
-    maquinaSeleccionada: "★ Selected machine",
+    titulo: "Machine compliance report",
+    sub: "Injection moulding process",
+    ref: "Ref.",
+    fecha: "Date",
+    dictamen: "Assessment",
+    veredicto: { ok: "Suitable", obs: "Suitable with remarks", no: "Not suitable" },
+    veredictoTxt: {
+      ok: "The machine meets every verification criterion for this part.",
+      obs: "The machine can produce the part, but some criteria fall outside the recommended range. See remarks.",
+      no: "The machine fails at least one critical criterion. It is not recommended for this part.",
+    },
     tonelaje: "Tonnage",
-    husilloPpal: "Main screw",
-    husilloSec: "Secondary screw",
-    carreraMax: "max stroke",
-    fCierreComb: "Clamp force / Tonnage · combined",
-    fCierreNec: "Required clamp force",
-    disponibles: "available",
-    utilizacion: "Utilization",
-    permanencia: "Residence",
-    dosisReal: "Real shot",
-    fCierre: "Clamp",
-    analisis: "⚠ Machine analysis",
-    porqueTitle: "Why this machine?",
-    informeGen: "Report generated on",
-    min: "min",
-    util_ok: (p) => `Screw utilization is ${p}%, within the optimal range (35-80%), ensuring efficient material use.`,
-    util_bajo_warn: (p) => `⚠ Screw utilization is ${p}%, below the optimal range (35-80%). Consider a machine with a smaller screw diameter.`,
-    util_bajo_high: (p) => `⚠ Screw utilization is ${p}%, well below the optimal range (35-80%). The part is too small for this machine's screw.`,
-    util_alto: (p) => `⚠ Screw utilization is ${p}%, above the optimal range (35-80%). Risk of material degradation due to excessive shear.`,
-    perm_ok: (p, mx) => `Residence time (${p} min) does not exceed the recommended maximum for the material (${mx} min), ensuring polymer integrity.`,
-    perm_warn: (p, mx) => `⚠ Residence time (${p} min) slightly exceeds the recommended maximum (${mx} min). Process monitoring is advised.`,
-    perm_high: (p, mx) => `✖ Residence time (${p} min) significantly exceeds the recommended maximum (${mx} min). Risk of thermal degradation of the material.`,
-    ld_ok: (v) => `The L/D ratio (${v}) is within the optimal range (1-3), ensuring correct plasticization and melt homogeneity.`,
-    ld_warn: (v) => `⚠ The L/D ratio (${v}) is outside the optimal range (1-3). Plasticization quality may be affected.`,
-    ld_high: (v) => `✖ The L/D ratio (${v}) is well outside the recommended range (1-3). Plasticization quality may be poor.`,
-    ton_over: (nec, cap) => `✖ The required clamp force (${nec} t) exceeds the machine capacity (${cap} t). The machine CANNOT close the mold!`,
-    ton_warn: (nec, cap, p) => `⚠ The required clamp force (${nec} t) is very tight (${p}% of ${cap} t). Risk of flash.`,
-    ton_ok: (nec, cap, p) => `The required clamp force (${nec} t) represents ${p}% of the machine capacity (${cap} t), with sufficient safety margin.`,
-    ton_low: (nec, cap, p) => `The required clamp force (${nec} t) only uses ${p}% of the machine capacity (${cap} t). The machine is oversized.`,
-    is2K_text: (d1, d2) => `The machine has two independent screws (${d1} mm and ${d2} mm), enabling simultaneous processing of two different materials in the same cycle.`,
-    explicacion_default: "The selected machine meets the capacity, dimensional and process requirements for the specified part.",
+    s1: "Input data",
+    s2: "Machine",
+    s3: "Verification",
+    s4: "Remarks",
+    planta: "Plant", sala: "Room", cliente: "Customer",
+    tipo: "Injection type", tipo1K: "1K, single material", tipo2K: "2K, two materials",
+    material: "Material", comp1: "Component 1", comp2: "Component 2",
+    volumen: "Volume per cavity", pesoIny: "Shot weight", pesoTotal: "Total shot weight",
+    dimensiones: "Width × length", cavidades: "Cavities", espesor: "Maximum wall thickness",
+    area: "Total projected area", ciclo: "Cycle time", cicloEst: "estimated", piezasHora: "Output",
+    piezasHoraU: "parts/h",
+    maquina: "Machine", marca: "Manufacturer", husillo: "Screw", husilloPpal: "Main screw", husilloSec: "Secondary screw",
+    carrera: "Maximum stroke", dosisMax: "Maximum shot",
+    criterio: "Criterion", valor: "Value", referencia: "Reference", resultado: "Result",
+    cUtil: "Screw utilisation", cPerm: "Residence time", cLD: "L/D ratio", cTon: "Clamp force",
+    cDosis: "Actual shot",
+    refUtil: "35–80 %", refPerm: (mx) => `≤ ${mx} min`, refLD: "1–3", refTon: "50–90 % of tonnage",
+    st: { ok: "Compliant", obs: "Review", no: "Non-compliant", na: "No data" },
+    desglose: "Clamp force breakdown",
+    dPieza: "Part", dColada: "Runner", dCorr: "Slides", dCoef: "safety factor",
+    de: "of",
+    elaborado: "Prepared by", revisado: "Reviewed by",
+    pie: "Indicative calculation. Validate with a mould trial before releasing the process.",
+    pagina: "Page 1 of 1",
+    min: "min", s: "s",
+    restoOk: (n) => n === 1 ? "The remaining criterion is compliant." : `The other ${n} criteria are compliant.`,
+    todoOk: "All criteria are within the recommended range.",
+    obs: {
+      util_ok: (p) => `Screw utilisation of ${p} %, within the recommended range.`,
+      util_bajo: (p) => `Screw utilisation of ${p} %, below 35 %. Material stays longer in the barrel; consider a machine with a smaller screw.`,
+      util_muy_bajo: (p) => `Screw utilisation of ${p} %, well below 35 %. The part is small for this screw.`,
+      util_alto: (p) => `Screw utilisation of ${p} %, above 80 %. Risk of short shots and uneven plasticising.`,
+      perm_ok: (p, mx) => `Residence time of ${p} min, below the material maximum (${mx} min).`,
+      perm_warn: (p, mx) => `Residence time of ${p} min, slightly above the material maximum (${mx} min). Watch for degradation.`,
+      perm_high: (p, mx) => `Residence time of ${p} min, well above the material maximum (${mx} min). Risk of thermal degradation.`,
+      perm_na: "Residence time cannot be calculated without a cycle time.",
+      ld_ok: (v) => `L/D ratio of ${v}, within the recommended range.`,
+      ld_warn: (v) => `L/D ratio of ${v}, outside the 1–3 range. Plasticising may be affected.`,
+      ld_high: (v) => `L/D ratio of ${v}, well outside the 1–3 range. Poor plasticising is likely.`,
+      ton_over: (nec, cap) => `Required clamp force (${nec} t) exceeds the machine tonnage (${cap} t). The machine cannot hold the mould closed.`,
+      ton_warn: (nec, cap, p) => `Required clamp force (${nec} t) is ${p} % of the tonnage (${cap} t). Narrow margin; risk of flash.`,
+      ton_ok: (nec, cap, p) => `Required clamp force (${nec} t) is ${p} % of the tonnage (${cap} t).`,
+      ton_low: (nec, cap, p) => `Required clamp force (${nec} t) is only ${p} % of the tonnage (${cap} t). The machine is oversized for clamping.`,
+      dosK: (d1, d2) => `Two-component machine with two independent screws (Ø${d1} mm and Ø${d2} mm). The larger-volume component is assigned to the main screw.`,
+    },
   },
 };
 
-function getStatusColor(status) {
-  return C[status] || "#0f172a";
-}
+// Estado del semáforo → resultado del informe, por criterio.
+// Utilización < 20 % llega como "low" y se considera no conforme; en cierre, "low" es solo sobredimensionado.
+const RES = {
+  util: { ok: "ok", warn: "obs", low: "no", high: "no" },
+  perm: { ok: "ok", warn: "obs", high: "no" },
+  ld:   { ok: "ok", warn: "obs", high: "no" },
+  ton:  { ok: "ok", warn: "obs", low: "obs", high: "no" },
+};
+const resOf = (crit, st) => RES[crit][st] || "na";
 
-// ─── SVG: Husillo de inyección ───
-function ScrewSVG({ width = 180, height = 50 }) {
-  return (
-    <svg width={width} height={height} viewBox="0 0 180 50" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="10" y="18" width="160" height="14" rx="3" fill="#94a3b8" opacity="0.3" stroke="#64748b" strokeWidth="0.8" />
-      {[20,32,44,56,68,80,92,104,116,128,140,152].map((x, i) => (
-        <path key={i} d={`M${x},18 L${x+8},10 L${x+12},18`} fill={i < 4 ? "#94a3b8" : i < 8 ? "#64748b" : "#475569"} opacity={0.6 + (i/20)} />
-      ))}
-      <path d="M168,22 L178,22 L178,28 L168,28 Z" fill="#475569" />
-      <path d="M178,21 L180,23 L180,27 L178,29 Z" fill="#334155" />
-      <rect x="20" y="23" width="148" height="4" rx="1" fill="#64748b" opacity="0.5" />
-      <circle cx="22" cy="14" r="3" fill="#10b981" opacity="0.4" />
-      <circle cx="34" cy="12" r="2.5" fill="#10b981" opacity="0.3" />
-      <circle cx="46" cy="11" r="2" fill="#10b981" opacity="0.2" />
-    </svg>
-  );
-}
-
-// ─── SVG: Molde ───
-function MoldSVG({ width = 140, height = 100 }) {
-  return (
-    <svg width={width} height={height} viewBox="0 0 140 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="10" y="10" width="120" height="80" rx="4" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.5" />
-      <rect x="35" y="25" width="70" height="50" rx="6" fill="#f1f5f9" stroke="#64748b" strokeWidth="1" strokeDasharray="4 3" />
-      <path d="M52,35 Q60,30 70,35 L75,50 Q70,60 60,60 L50,50 Z" fill="#6366f140" stroke="#6366f1" strokeWidth="0.8" />
-      <path d="M78,40 Q85,35 90,42 L88,52 Q82,56 78,50 Z" fill="#05966940" stroke="#059669" strokeWidth="0.8" />
-      {[45, 95].map((x, i) => (
-        <circle key={i} cx={x} cy="80" r="2.5" fill="#94a3b8" />
-      ))}
-      <path d="M70,10 L70,20" stroke="#64748b" strokeWidth="2" />
-      <circle cx="70" cy="8" r="3" fill="#64748b" />
-      <line x1="15" y1="30" x2="30" y2="30" stroke="#93c5fd" strokeWidth="1.5" opacity="0.6" />
-      <line x1="15" y1="50" x2="30" y2="50" stroke="#93c5fd" strokeWidth="1.5" opacity="0.6" />
-      <line x1="110" y1="30" x2="125" y2="30" stroke="#93c5fd" strokeWidth="1.5" opacity="0.6" />
-      <line x1="110" y1="50" x2="125" y2="50" stroke="#93c5fd" strokeWidth="1.5" opacity="0.6" />
-      <text x="70" y="95" textAnchor="middle" fontSize="7" fill="#64748b" fontWeight="600">MOLDE</text>
-    </svg>
-  );
-}
-
-// ─── SVG: Husillo 2K (doble) ───
-function Screw2KSVG({ width = 180, height = 80, diamP = "?", diamS = "?" }) {
-  return (
-    <svg width={width} height={height} viewBox="0 0 180 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="10" y="10" width="150" height="12" rx="2" fill="#94a3b830" stroke="#64748b" strokeWidth="0.8" />
-      {[20,32,44,56,68,80,92,104,116,128,140].map((x, i) => (
-        <path key={`p${i}`} d={`M${x},10 L${x+7},4 L${x+11},10`} fill={i < 3 ? "#94a3b8" : i < 6 ? "#64748b" : "#475569"} opacity={0.5 + (i/20)} />
-      ))}
-      <rect x="20" y="14" width="138" height="4" rx="1" fill="#64748b" opacity="0.4" />
-      <text x="90" y="32" textAnchor="middle" fontSize="7" fill="#059669" fontWeight="700">HUSILLO PRINCIPAL · Ø{diamP}mm</text>
-      <rect x="10" y="44" width="130" height="10" rx="2" fill="#94a3b830" stroke="#64748b" strokeWidth="0.8" />
-      {[20,30,40,50,60,70,80,90,100,110,120].map((x, i) => (
-        <path key={`s${i}`} d={`M${x},44 L${x+6},39 L${x+9},44`} fill={i < 3 ? "#94a3b8" : i < 6 ? "#64748b" : "#475569"} opacity={0.5 + (i/20)} />
-      ))}
-      <rect x="20" y="47" width="118" height="3" rx="1" fill="#64748b" opacity="0.4" />
-      <text x="85" y="64" textAnchor="middle" fontSize="7" fill="#059669" fontWeight="700">HUSILLO SECUNDARIO · Ø{diamS}mm</text>
-    </svg>
-  );
-}
-
-// ─── Genera el texto de explicación en el idioma indicado ───
-function generateExplanation(top, s, T) {
-  const r = top.res;
-  const m = top.maquina;
-  const is2K = r.mode === "2K";
-  const parts = [];
-  let hasWarn = false;
-
-  const util = is2K
-    ? Math.max(r.resPrincipal?.porcentajeUtilizacion || 0, r.resSecundario?.porcentajeUtilizacion || 0)
-    : r.porcentajeUtilizacion || 0;
-  const utilPct = (util * 100).toFixed(0);
-
-  if (util >= 0.35 && util <= 0.8) {
-    parts.push(T.util_ok(utilPct));
-  } else if (util < 0.35) {
-    hasWarn = true;
-    parts.push(util < 0.2 ? T.util_bajo_high(utilPct) : T.util_bajo_warn(utilPct));
+// ─── Criterios evaluados de un husillo ───
+function criteriosHusillo(res, T) {
+  const o = T.obs;
+  const out = [];
+  const u = res.porcentajeUtilizacion;
+  if (u != null) {
+    const p = (u * 100).toFixed(0);
+    const st = window.statusUtilizacion(u);
+    out.push({ key: "util", label: T.cUtil, value: pctL(u), ref: T.refUtil, res: resOf("util", st),
+      text: st === "ok" ? o.util_ok(p) : st === "warn" ? o.util_bajo(p) : st === "low" ? o.util_muy_bajo(p) : o.util_alto(p) });
+  }
+  const perm = res.tiempoPermanencia, mx = res.tiempoMaxMaterial;
+  if (perm != null && mx != null) {
+    const st = window.statusPermanencia(perm, mx);
+    const p = fmtR(perm, 1);
+    out.push({ key: "perm", label: T.cPerm, value: `${p} ${T.min}`, ref: T.refPerm(mx), res: resOf("perm", st),
+      text: st === "ok" ? o.perm_ok(p, mx) : st === "warn" ? o.perm_warn(p, mx) : o.perm_high(p, mx) });
   } else {
-    hasWarn = true;
-    parts.push(T.util_alto(utilPct));
+    out.push({ key: "perm", label: T.cPerm, value: "—", ref: mx != null ? T.refPerm(mx) : "—", res: "na", text: o.perm_na });
   }
-
-  const perm = is2K
-    ? Math.min(r.resPrincipal?.tiempoPermanencia || Infinity, r.resSecundario?.tiempoPermanencia || Infinity)
-    : r.tiempoPermanencia;
-  const tMax = is2K
-    ? Math.min(r.resPrincipal?.tiempoMaxMaterial || Infinity, r.resSecundario?.tiempoMaxMaterial || Infinity)
-    : r.tiempoMaxMaterial;
-
-  if (perm != null && tMax != null) {
-    const pStr = fmt(perm, 1);
-    if (perm <= tMax) {
-      parts.push(T.perm_ok(pStr, tMax));
-    } else if (perm <= tMax * 1.2) {
-      hasWarn = true;
-      parts.push(T.perm_warn(pStr, tMax));
-    } else {
-      hasWarn = true;
-      parts.push(T.perm_high(pStr, tMax));
-    }
+  if (res.ratioLD != null) {
+    const st = window.statusRatioLD(res.ratioLD);
+    const v = fmtR(res.ratioLD);
+    out.push({ key: "ld", label: T.cLD, value: v, ref: T.refLD, res: resOf("ld", st),
+      text: st === "ok" ? o.ld_ok(v) : st === "warn" ? o.ld_warn(v) : o.ld_high(v) });
   }
+  return out;
+}
 
-  const ld = is2K
-    ? Math.min(r.resPrincipal?.ratioLD || 0, r.resSecundario?.ratioLD || 0)
-    : r.ratioLD;
-  if (ld != null) {
-    const ldStr = fmt(ld);
-    if (ld >= 1 && ld <= 3) {
-      parts.push(T.ld_ok(ldStr));
-    } else if (ld >= 0.5 && ld <= 4) {
-      hasWarn = true;
-      parts.push(T.ld_warn(ldStr));
-    } else {
-      hasWarn = true;
-      parts.push(T.ld_high(ldStr));
-    }
-  }
-
-  const tonRel = r.relacionTonelaje;
-  if (tonRel != null) {
-    const tonPct = (tonRel * 100).toFixed(0);
-    const nec = r.fuerzaCierreNecesaria != null ? r.fuerzaCierreNecesaria.toFixed(0) : "—";
-    const cap = m.tonelaje;
-    if (tonRel > 1) {
-      hasWarn = true;
-      parts.push(T.ton_over(nec, cap));
-    } else if (tonRel > 0.9) {
-      hasWarn = true;
-      parts.push(T.ton_warn(nec, cap, tonPct));
-    } else if (tonRel >= 0.5) {
-      parts.push(T.ton_ok(nec, cap, tonPct));
-    } else {
-      parts.push(T.ton_low(nec, cap, tonPct));
-    }
-  }
-
-  if (is2K) {
-    parts.push(T.is2K_text(m.diametroHusillo, m.diametroHusilloSecundario));
-  }
-
+function criterioCierre(r, m, T) {
+  if (r.relacionTonelaje == null) return null;
+  const o = T.obs;
+  const st = window.statusTonelaje(r.relacionTonelaje);
+  const p = (r.relacionTonelaje * 100).toFixed(0);
+  const nec = r.fuerzaCierreNecesaria != null ? r.fuerzaCierreNecesaria.toFixed(0) : "—";
+  const cap = m.tonelaje;
   return {
-    text: parts.length > 0 ? parts.join(" ") : T.explicacion_default,
-    hasWarning: hasWarn,
+    key: "ton", label: T.cTon, value: `${nec} t ${T.de} ${cap} t (${p} %)`, ref: T.refTon, res: resOf("ton", st),
+    text: st === "high" ? o.ton_over(nec, cap) : st === "warn" ? o.ton_warn(nec, cap, p) : st === "ok" ? o.ton_ok(nec, cap, p) : o.ton_low(nec, cap, p),
   };
 }
 
-// ═══════════════════════════════════════════════════════════════
-// PRINT REPORT COMPONENT
+const pctL = (v) => v == null ? "—" : `${(v * 100).toLocaleString(LOC, { maximumFractionDigits: 1 })} %`;
+const n2 = (v, d = 2) => (v != null && v > 0 ? v.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
+
 // ═══════════════════════════════════════════════════════════════
 function PrintReport({ s, top }) {
   if (!top || !top.res.valid) return null;
   const r = top.res;
   const m = top.maquina;
   const is2K = r.mode === "2K";
+  const lang = s.idioma === "en" ? "en" : "es";
+  const T = TRANS[lang];
+  const loc = lang === "en" ? "en-GB" : "es-ES";
+  LOC = loc;
 
-  const T = TRANS[s.idioma || "es"];
-  const { text: explanation, hasWarning: explHasWarning } = generateExplanation(top, s, T);
+  const now = new Date();
+  const pad = (x) => String(x).padStart(2, "0");
+  const ref = `PI-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const fecha = now.toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" });
 
-  const date = new Date().toLocaleDateString(s.idioma === "en" ? "en-GB" : "es-ES", {
-    day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"
-  });
+  // ── Criterios ──
+  let grupos;
+  if (is2K) {
+    grupos = [
+      { title: `${T.husilloPpal} (Ø${m.diametroHusillo} mm)`, rows: criteriosHusillo(r.resPrincipal || {}, T) },
+      { title: `${T.husilloSec} (Ø${m.diametroHusilloSecundario} mm)`, rows: criteriosHusillo(r.resSecundario || {}, T) },
+    ];
+  } else {
+    grupos = [{ title: null, rows: criteriosHusillo(r, T) }];
+  }
+  const cierre = criterioCierre(r, m, T);
+  const todos = [...grupos.flatMap(g => g.rows), ...(cierre ? [cierre] : [])];
+  const veredicto = todos.some(c => c.res === "no") ? "no" : todos.some(c => c.res === "obs" || c.res === "na") ? "obs" : "ok";
 
-  const utilSt = is2K ? null : window.statusUtilizacion(r.porcentajeUtilizacion);
-  const permSt = is2K ? null : window.statusPermanencia(r.tiempoPermanencia, r.tiempoMaxMaterial);
-  const ldSt   = is2K ? null : window.statusRatioLD(r.ratioLD);
-  const tonSt  = is2K ? null : window.statusTonelaje(r.relacionTonelaje);
-  const anyWarning = explHasWarning;
+  // Observaciones: primero lo que no es conforme
+  const orden = { no: 0, obs: 1, na: 2, ok: 3 };
+  const observaciones = [...todos].filter(c => c.res !== "ok").sort((a, b) => orden[a.res] - orden[b.res]).map(c => ({ res: c.res, text: c.text }));
+  const nConformes = todos.filter(c => c.res === "ok").length;
+  // En 2K se repiten textos por husillo: añadir el prefijo del husillo
+  if (is2K) {
+    const pre = [T.husilloPpal, T.husilloSec];
+    grupos.forEach((g, gi) => g.rows.filter(row => row.res !== "ok").forEach(row => {
+      const ob = observaciones.find(x => x.text === row.text && !x.pref);
+      if (ob) { ob.text = `${pre[gi]}: ${ob.text.charAt(0).toLowerCase()}${ob.text.slice(1)}`; ob.pref = true; }
+    }));
+  }
+
+  // ── Datos de partida ──
+  const esCliente = s.ubicacion === "CLIENTE";
+  const ciclo = s.tCicloN > 0 ? `${n2(s.tCicloN, 1)} ${T.s}`
+    : (s.tCicloEstimado ? `${n2(s.tCicloEstimado, 1)} ${T.s} (${T.cicloEst})` : "—");
+  const comp = (c, nombre) => [
+    [T.material, nombre],
+    [T.volumen, c.volumenN ? `${n2(c.volumenN)} cm³` : "—"],
+    [T.pesoIny, c.pesoInyectadaN ? `${n2(c.pesoInyectadaN)} g` : "—"],
+    [T.dimensiones, c.anchoN && c.largoN ? `${n2(c.anchoN, 1)} × ${n2(c.largoN, 1)} mm` : "—"],
+    [T.espesor, c.espesorN ? `${n2(c.espesorN, 1)} mm` : "—"],
+  ];
+  const general = [
+    [esCliente ? T.cliente : T.planta, esCliente ? (s.clienteNombre || "—") : window.plantaLabel(s.ubicacion)],
+    [T.sala, esCliente ? "—" : s.celula],
+    [T.tipo, is2K ? T.tipo2K : T.tipo1K],
+    [T.cavidades, s.nCavN || "—"],
+    [T.area, s.areaPieza != null ? `${n2(s.areaPieza, 1)} cm²` : "—"],
+    [T.ciclo, ciclo],
+    [T.piezasHora, s.piezasHora ? `${Math.round(s.piezasHora).toLocaleString(loc)} ${T.piezasHoraU}` : "—"],
+  ];
+
+  // ── Máquina ──
+  const maquina = [
+    [T.maquina, String(m.maquina).split("\n").join(" ")],
+    [T.marca, m.marca],
+    [T.planta, window.plantaLabel(m.ubicacion)],
+    [T.tonelaje, `${m.tonelaje} t`],
+    ...(is2K
+      ? [[T.husilloPpal, `Ø${m.diametroHusillo} × ${m.dosisMaxHusillo} mm`],
+         [T.husilloSec, `Ø${m.diametroHusilloSecundario} × ${m.dosisMaxHusilloSecundario} mm`]]
+      : [[T.husillo, `Ø${m.diametroHusillo} mm`],
+         [T.carrera, `${m.dosisMaxHusillo} mm`],
+         [T.dosisMax, `${fmtR(r.dosisMaxCm3)} cm³`],
+         [T.cDosis, `${fmtR(r.cm3DosisReal)} cm³ (${fmtR(r.gramosDosisReal)} g)`]]),
+  ];
+
+  const desglose = [
+    `${T.dPieza} ${n2(s.fuerzaPieza, 1)} t`,
+    s.fuerzaColada > 0 ? `${T.dColada} ${n2(s.fuerzaColada, 1)} t` : null,
+    s.fuerzaCorrederas > 0 ? `${T.dCorr} ${n2(s.fuerzaCorrederas, 1)} t` : null,
+  ].filter(Boolean).join(" + ") + `, ${T.dCoef} ${s.coefSeguridad || "1.2"}`;
 
   return (
-    <div id="print-report" style={{
-      fontFamily: "Inter, -apple-system, sans-serif",
-      color: "#0f172a", background: "#fff",
-      padding: 0, maxWidth: 800, margin: "0 auto",
-    }}>
+    <div id="print-report" className={`rp v-${veredicto}`} lang={lang}>
       <style>{`
         @media print {
-          body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff !important; }
           @page { size: A4; margin: 0; }
-          #print-report { page-break-inside: avoid; }
         }
-        .print-header { display: flex; align-items: center; justify-content: space-between; padding: 6mm 12mm 8px; border-bottom: 2px solid #059669; }
-        .print-body { padding: 10px 12mm; }
-        .print-footer { padding: 6px 12mm 5mm; border-top: 1px solid #e2e8f0; font-size: 9px; color: #94a3b8; text-align: center; }
-        .info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 0; }
-        .info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 10px; }
-        .info-label { font-size: 9px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
-        .info-value { font-size: 12px; font-weight: 700; color: #0f172a; margin-top: 2px; }
-        .scheme-img { width: 100%; max-height: 130px; object-fit: contain; display: block; }
+        .rp { --ink: #1c1e21; --ink2: #555b62; --ink3: #868c93; --rule: #d5d8dc; --soft: #eceef0;
+              --ok: #1f7a4a; --obs: #9a6200; --no: #b3261e; --na: #868c93; --brand: #b0152c;
+              width: 210mm; min-height: 296mm; margin: 0 auto; padding: 11mm 15mm 8mm; background: #fff;
+              display: flex; flex-direction: column;
+              font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 9pt; line-height: 1.35; color: var(--ink);
+              font-variant-numeric: tabular-nums; }
+        .rp h1, .rp h2, .rp h3, .rp p { margin: 0; }
+        .rp-head { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 4mm; border-bottom: 1.5pt solid var(--ink); }
+        .rp-head img { height: 10mm; width: auto; display: block; }
+        .rp-title { text-align: right; }
+        .rp-title h1 { font-size: 14pt; font-weight: 600; }
+        .rp-title .meta { font-size: 8.5pt; color: var(--ink2); margin-top: 1mm; }
+
+        .rp-verdict { display: grid; grid-template-columns: 1fr auto; gap: 6mm; align-items: center;
+                      margin-top: 4.5mm; padding: 3mm 5mm; border: 1pt solid var(--rule); border-left: 3pt solid var(--vc); }
+        .v-ok  { --vc: var(--ok); }  .v-obs { --vc: var(--obs); }  .v-no { --vc: var(--no); }
+        .rp-verdict .k { font-size: 8.5pt; color: var(--ink2); }
+        .rp-verdict .state { font-size: 15pt; font-weight: 600; color: var(--vc); line-height: 1.2; }
+        .rp-verdict .mname { font-size: 10.5pt; font-weight: 600; margin-top: 1.5mm; white-space: pre-line; }
+        .rp-verdict p { color: var(--ink2); margin-top: 1mm; max-width: 120mm; }
+        .rp-verdict .ton { text-align: right; }
+        .rp-verdict .ton b { display: block; font-size: 22pt; font-weight: 600; line-height: 1; }
+        .rp-verdict .ton b small { font-size: 10pt; font-weight: 400; color: var(--ink3); margin-left: 1mm; }
+
+        .rp-sec { margin-top: 4.5mm; }
+        .rp-sec h2 { font-size: 10.5pt; font-weight: 600; padding-bottom: 1.5mm; border-bottom: 0.75pt solid var(--rule); margin-bottom: 1mm; }
+        .rp-sec h2 span { color: var(--ink3); font-weight: 400; margin-right: 2mm; }
+        .rp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; align-items: start; }
+        .rp-kv { width: 100%; border-collapse: collapse; }
+        .rp-kv th { text-align: left; font-weight: 400; color: var(--ink2); padding: 1mm 0; width: 44%; vertical-align: top; }
+        .rp-kv td { text-align: right; font-weight: 500; padding: 1mm 0; vertical-align: top; }
+        .rp-kv tr + tr th, .rp-kv tr + tr td { border-top: 0.5pt solid var(--soft); }
+        .rp-kv.k2 th { width: 34%; }
+        .rp-kv tr.grp th { color: var(--ink); font-weight: 600; padding-top: 2.5mm; }
+
+        .rp-tbl { width: 100%; border-collapse: collapse; }
+        .rp-tbl th { text-align: left; font-weight: 500; font-size: 8.5pt; color: var(--ink2); padding: 1.5mm 2mm; border-bottom: 0.75pt solid var(--rule); }
+        .rp-tbl td { padding: 1.2mm 2mm; border-bottom: 0.5pt solid var(--soft); }
+        .rp-tbl th:first-child, .rp-tbl td:first-child { padding-left: 0; }
+        .rp-tbl th:last-child, .rp-tbl td:last-child { padding-right: 0; }
+        .rp-tbl tr.grp td { font-weight: 600; padding-top: 2.5mm; border-bottom: 0; }
+        .rp-tbl .ref { color: var(--ink2); }
+        .rs { display: inline-flex; align-items: center; gap: 1.5mm; font-weight: 500; color: var(--c); }
+        .rs::before { content: ""; width: 2mm; height: 2mm; border-radius: 50%; background: var(--c); }
+        .r-ok { --c: var(--ok); } .r-obs { --c: var(--obs); } .r-no { --c: var(--no); } .r-na { --c: var(--na); } .r-info { --c: var(--ink3); }
+        .rp-note { font-size: 8.5pt; color: var(--ink2); margin-top: 1.5mm; }
+
+        .rp-obs { list-style: none; padding: 0; margin: 1.5mm 0 0; }
+        .rp-obs li { display: grid; grid-template-columns: 4mm 1fr; padding: 0.7mm 0; color: var(--ink); }
+        .rp-obs li::before { content: ""; width: 2mm; height: 2mm; border-radius: 50%; background: var(--c); margin-top: 1.6mm; }
+
+        .rp-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin-top: auto; padding-top: 5mm; }
+        .rp-sign div { border-top: 0.75pt solid var(--ink); padding-top: 1.5mm; font-size: 8.5pt; color: var(--ink2); height: 11mm; }
+        .rp-foot { display: flex; justify-content: space-between; gap: 6mm; margin-top: 2mm; padding-top: 1.5mm; border-top: 0.5pt solid var(--rule); font-size: 7.5pt; color: var(--ink3); }
       `}</style>
 
-      {/* ═══ HEADER ═══ */}
-      <div className="print-header">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <img src="logo.png?v=wp1" alt="Walter Pack" style={{ height: 30, width: "auto" }} />
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", lineHeight: 1.1 }}>{T.procesoInyeccion}</div>
-            <div style={{ fontSize: 9, color: "#64748b" }}>{T.cumplimiento}</div>
-          </div>
+      <header className="rp-head">
+        <img src="logo.png?v=wp1" alt="Walter Pack" />
+        <div className="rp-title">
+          <h1>{T.titulo}</h1>
+          <div className="meta">{T.ref} {ref}</div>
+          <div className="meta" style={{ marginTop: 0 }}>{fecha}</div>
         </div>
-        <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 8, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5 }}>{T.informeTecnico}</div>
-          <div style={{ fontSize: 8, color: "#94a3b8", marginTop: 1 }}>{date}</div>
+      </header>
+
+      <section className="rp-verdict">
+        <div>
+          <div className="k">{T.dictamen}</div>
+          <div className="state">{T.veredicto[veredicto]}</div>
+          <div className="mname">{m.maquina}</div>
+          <p>{T.veredictoTxt[veredicto]}</p>
         </div>
-      </div>
-
-      {/* ═══ BODY ═══ */}
-      <div className="print-body">
-
-        {/* ── Info Grid ── */}
-        <div className="info-grid">
-          <div className="info-box">
-            <div className="info-label">{T.planta}</div>
-            <div className="info-value">
-              {s.ubicacion === "CLIENTE" && s.clienteNombre ? s.clienteNombre : s.ubicacion}
-            </div>
-          </div>
-          <div className="info-box">
-            <div className="info-label">{T.sala}</div>
-            <div className="info-value">{s.ubicacion === "CLIENTE" ? "—" : s.celula}</div>
-          </div>
-          <div className="info-box">
-            <div className="info-label">{T.tipoInyeccion}</div>
-            <div className="info-value">{is2K ? T.tipo2K : T.tipo1K}</div>
-          </div>
-          <div className="info-box">
-            <div className="info-label">{T.tiempoCiclo}</div>
-            <div className="info-value">{s.tCicloN > 0 ? `${s.tCicloN} ${T.seg}` : "—"}</div>
-          </div>
+        <div className="ton">
+          <div className="k">{T.tonelaje}</div>
+          <b>{m.tonelaje}<small>t</small></b>
         </div>
+      </section>
 
-        {/* ── Datos de la pieza ── */}
-        <div style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "#6366f1", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>
-            {T.datosPieza}
-          </div>
-
-          {is2K ? (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <div style={{ border: "1px solid #e0e7ff", borderRadius: 8, padding: "10px 14px", borderLeft: "3px solid #6366f1" }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: "#6366f1", textTransform: "uppercase", marginBottom: 6 }}>{T.comp1}</div>
-                <div style={{ marginBottom: 4 }}>
-                  <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblMaterial} </span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a" }}>{s.materialNombre}</span>
-                </div>
-                <div style={{ marginBottom: 4 }}>
-                  <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblPeso} </span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a", fontFamily: "JetBrains Mono, monospace" }}>{s.c1.pesoInyectadaN ? `${s.c1.pesoInyectadaN.toFixed(2)} g` : "—"}</span>
-                </div>
-                <div>
-                  <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblVolumen} </span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a", fontFamily: "JetBrains Mono, monospace" }}>{s.c1.volumenN ? `${s.c1.volumenN.toFixed(2)} cm³` : "—"}</span>
-                </div>
-              </div>
-              <div style={{ border: "1px solid #d1fae5", borderRadius: 8, padding: "10px 14px", borderLeft: "3px solid #059669" }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: "#059669", textTransform: "uppercase", marginBottom: 6 }}>{T.comp2}</div>
-                <div style={{ marginBottom: 4 }}>
-                  <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblMaterial} </span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a" }}>{s.materialNombre2}</span>
-                </div>
-                <div style={{ marginBottom: 4 }}>
-                  <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblPeso} </span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a", fontFamily: "JetBrains Mono, monospace" }}>{s.c2.pesoInyectadaN ? `${s.c2.pesoInyectadaN.toFixed(2)} g` : "—"}</span>
-                </div>
-                <div>
-                  <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblVolumen} </span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a", fontFamily: "JetBrains Mono, monospace" }}>{s.c2.volumenN ? `${s.c2.volumenN.toFixed(2)} cm³` : "—"}</span>
-                </div>
-              </div>
-              <div style={{ gridColumn: "1 / -1", background: "#f8fafc", borderRadius: 8, padding: "8px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 10, color: "#475569" }}>{T.pesoTotal}</span>
-                <span style={{ fontSize: 14, fontWeight: 700, fontFamily: "JetBrains Mono, monospace", color: "#0f172a" }}>{s.pesoInyectadaN ? `${s.pesoInyectadaN.toFixed(2)} g` : "—"}</span>
-              </div>
-            </div>
-          ) : (
-            <div style={{ border: "1px solid #e0e7ff", borderRadius: 8, padding: "10px 14px", borderLeft: "3px solid #6366f1" }}>
-              <div style={{ marginBottom: 4 }}>
-                <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblMaterial} </span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a" }}>{s.materialNombre}</span>
-              </div>
-              <div style={{ marginBottom: 4 }}>
-                <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblPesoIny} </span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a", fontFamily: "JetBrains Mono, monospace" }}>{s.c1.pesoInyectadaN ? `${s.c1.pesoInyectadaN.toFixed(2)} g` : "—"}</span>
-              </div>
-              <div>
-                <span style={{ fontSize: 9, color: "#64748b" }}>{T.lblVolumen} </span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a", fontFamily: "JetBrains Mono, monospace" }}>{s.c1.volumenN ? `${s.c1.volumenN.toFixed(2)} cm³` : "—"}</span>
-              </div>
-            </div>
-          )}
+      <section className="rp-sec">
+        <h2><span>1</span>{T.s1}</h2>
+        <div className="rp-cols">
+          <table className="rp-kv"><tbody>
+            {general.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
+          </tbody></table>
+          <table className={`rp-kv${is2K ? " k2" : ""}`}><tbody>
+            {is2K ? (() => {
+              const a = comp(s.c1, s.materialNombre), b = comp(s.c2, s.materialNombre2);
+              return (
+                <>
+                  <tr><th></th><td style={{ color: "var(--ink2)", fontWeight: 400 }}>{T.comp1}</td><td style={{ color: "var(--ink2)", fontWeight: 400 }}>{T.comp2}</td></tr>
+                  {a.map(([k, v], i) => <tr key={k}><th>{k}</th><td>{v}</td><td>{b[i][1]}</td></tr>)}
+                  <tr><th>{T.pesoTotal}</th><td colSpan={2}>{s.pesoInyectadaN ? `${n2(s.pesoInyectadaN)} g` : "—"}</td></tr>
+                </>
+              );
+            })() : (
+              comp(s.c1, s.materialNombre).map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)
+            )}
+          </tbody></table>
         </div>
+      </section>
 
-        {/* ─── ESQUEMA MÁQUINA INYECCIÓN ─── */}
-        <div style={{ marginTop: 12, background: "#f8fafc", borderRadius: 8, padding: 6, border: "1px solid #eef2f6" }}>
-          <img src="Image_01.png" alt="Injection machine scheme" className="scheme-img" />
+      <section className="rp-sec">
+        <h2><span>2</span>{T.s2}</h2>
+        <div className="rp-cols">
+          <table className="rp-kv"><tbody>
+            {maquina.slice(0, Math.ceil(maquina.length / 2)).map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
+          </tbody></table>
+          <table className="rp-kv"><tbody>
+            {maquina.slice(Math.ceil(maquina.length / 2)).map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
+          </tbody></table>
         </div>
+      </section>
 
-        {/* ─── MÁQUINA SELECCIONADA ─── */}
-        <div style={{ marginTop: 12 }}>
-          <div style={{
-            background: anyWarning
-              ? "linear-gradient(135deg, #d97706, #f59e0b)"
-              : "linear-gradient(135deg, #059669, #10b981)",
-            borderRadius: 10, padding: "12px 18px",
-            display: "flex", justifyContent: "space-between", alignItems: "center",
-          }}>
-            <div>
-              <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 9, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1 }}>{T.maquinaSeleccionada}</div>
-              <div style={{ color: "#fff", fontSize: 16, fontWeight: 700, marginTop: 2 }}>{m.maquina}</div>
-              <div style={{ color: "rgba(255,255,255,0.85)", fontSize: 10, marginTop: 2 }}>{m.marca} · {m.ubicacion} · {m.tonelaje} t</div>
-            </div>
-            <div style={{ textAlign: "right" }}>
-              <div style={{ color: "rgba(255,255,255,0.85)", fontSize: 9 }}>{T.tonelaje}</div>
-              <div style={{ color: "#fff", fontSize: 26, fontWeight: 800, fontFamily: "JetBrains Mono, monospace", lineHeight: 1 }}>{m.tonelaje}<span style={{ fontSize: 12, color: "rgba(255,255,255,0.7)" }}>t</span></div>
-            </div>
-          </div>
-
-          {is2K ? (
-            <div style={{ marginTop: 10 }}>
-              <Husillo2KRow res={r.resPrincipal} title={`${T.husilloPpal} · Ø${m.diametroHusillo}`} sub={`${T.carreraMax} ${m.dosisMaxHusillo} mm`} accent="#059669" T={T} />
-              <div style={{ height: 8 }} />
-              <Husillo2KRow res={r.resSecundario} title={`${T.husilloSec} · Ø${m.diametroHusilloSecundario}`} sub={`${T.carreraMax} ${m.dosisMaxHusilloSecundario} mm`} accent="#0891b2" T={T} />
-              <div style={{ marginTop: 10, padding: "8px 14px", background: "#f0fdf4", borderRadius: 8, border: "1px solid #bbf7d0", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: "#059669", textTransform: "uppercase" }}>{T.fCierreComb}</div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", fontFamily: "JetBrains Mono, monospace" }}>
-                  {r.fuerzaCierreNecesaria != null ? r.fuerzaCierreNecesaria.toFixed(0) : "—"} t / {m.tonelaje} t
-                  <span style={{ marginLeft: 6, color: "#059669" }}>({fmtPct(r.relacionTonelaje)})</span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8, marginTop: 10 }}>
-                <MetricBox label={T.utilizacion} value={fmtPct(r.porcentajeUtilizacion)} status={utilSt} />
-                <MetricBox label={T.permanencia} value={`${fmt(r.tiempoPermanencia, 1)} ${T.min}`} status={permSt} />
-                <MetricBox label="L/D" value={fmt(r.ratioLD)} status={ldSt} />
-                <MetricBox label={T.dosisReal} value={`${fmt(r.cm3DosisReal)} cm³`} />
-                <MetricBox label={T.fCierre} value={fmtPct(r.relacionTonelaje)} status={tonSt} />
-              </div>
-              {r.fuerzaCierreNecesaria != null && (
-                <div style={{ marginTop: 8, padding: "8px 14px", background: "#f0fdf4", borderRadius: 8, border: "1px solid #bbf7d0", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: "#059669", textTransform: "uppercase" }}>{T.fCierreNec}</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", fontFamily: "JetBrains Mono, monospace" }}>
-                    {r.fuerzaCierreNecesaria.toFixed(0)} t
-                    <span style={{ fontSize: 10, color: "#64748b", fontWeight: 400, marginLeft: 6 }}>/ {m.tonelaje} t {T.disponibles}</span>
-                    <span style={{ marginLeft: 8, color: C[tonSt] || "#059669", fontSize: 12 }}>({fmtPct(r.relacionTonelaje)})</span>
-                  </div>
-                </div>
+      <section className="rp-sec">
+        <h2><span>3</span>{T.s3}</h2>
+        {is2K ? (
+          <table className="rp-tbl">
+            <thead>
+              <tr>
+                <th style={{ width: "26%" }}>{T.criterio}</th><th style={{ width: "18%" }}>{T.referencia}</th>
+                <th>{T.husilloPpal} <span style={{ fontWeight: 400 }}>Ø{m.diametroHusillo}</span></th>
+                <th>{T.husilloSec} <span style={{ fontWeight: 400 }}>Ø{m.diametroHusilloSecundario}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {grupos[0].rows.map((c, i) => {
+                const c2 = grupos[1].rows.find(x => x.key === c.key);
+                const cell = (x) => x
+                  ? <><span className={`rs r-${x.res}`}>{x.value}</span> <span className="ref">{T.st[x.res]}</span></>
+                  : "—";
+                return (
+                  <tr key={c.key}>
+                    <td>{c.label}</td>
+                    <td className="ref">{c.key === "perm" && c2 ? `${c.ref} / ${c2.ref}` : c.ref}</td>
+                    <td>{cell(c)}</td><td>{cell(c2)}</td>
+                  </tr>
+                );
+              })}
+              {cierre && (
+                <tr>
+                  <td>{cierre.label}</td><td className="ref">{cierre.ref}</td>
+                  <td colSpan={2}><span className={`rs r-${cierre.res}`}>{cierre.value}</span> <span className="ref">{T.st[cierre.res]}</span></td>
+                </tr>
               )}
-            </>
-          )}
-        </div>
+            </tbody>
+          </table>
+        ) : (
+        <table className="rp-tbl">
+          <thead>
+            <tr><th style={{ width: "32%" }}>{T.criterio}</th><th>{T.valor}</th><th>{T.referencia}</th><th style={{ width: "20%" }}>{T.resultado}</th></tr>
+          </thead>
+          <tbody>
+            {grupos.map((g, gi) => (
+              <React.Fragment key={gi}>
+                {g.title && <tr className="grp"><td colSpan={4}>{g.title}</td></tr>}
+                {g.rows.map(c => (
+                  <tr key={gi + c.key}>
+                    <td>{c.label}</td><td>{c.value}</td><td className="ref">{c.ref}</td>
+                    <td><span className={`rs r-${c.res}`}>{T.st[c.res]}</span></td>
+                  </tr>
+                ))}
+              </React.Fragment>
+            ))}
+            {cierre && (
+              <>
+                {is2K && <tr className="grp"><td colSpan={4}>{T.maquina}</td></tr>}
+                <tr>
+                  <td>{cierre.label}</td><td>{cierre.value}</td><td className="ref">{cierre.ref}</td>
+                  <td><span className={`rs r-${cierre.res}`}>{T.st[cierre.res]}</span></td>
+                </tr>
+              </>
+            )}
+          </tbody>
+        </table>
+        )}
+        {s.fuerzaPieza != null && <div className="rp-note">{T.desglose}: {desglose}.</div>}
+      </section>
 
-        {/* ─── EXPLANATION ─── */}
-        <div style={{ marginTop: 12, background: anyWarning ? "#fffbeb" : "#f0fdf4", borderRadius: 8, padding: "10px 14px", border: anyWarning ? "1px solid #fde68a" : "1px solid #bbf7d0" }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: anyWarning ? "#d97706" : "#059669", textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 6 }}>
-            {anyWarning ? T.analisis : T.porqueTitle}
-          </div>
-          <p style={{ fontSize: 11, color: "#334155", lineHeight: 1.55, margin: 0 }}>
-            {explanation}
-          </p>
-        </div>
-      </div>
+      <section className="rp-sec">
+        <h2><span>4</span>{T.s4}</h2>
+        <ul className="rp-obs">
+          {observaciones.map((o, i) => <li key={i} className={`r-${o.res}`}>{o.text}</li>)}
+          {nConformes > 0 && <li className="r-ok">{observaciones.some(o => o.res !== "info") ? T.restoOk(nConformes) : T.todoOk}</li>}
+        </ul>
+      </section>
 
-      {/* ═══ FOOTER ═══ */}
-      <div className="print-footer">
-        <div>WalterPack Group — {T.procesoInyeccion} · {T.informeGen} {date}</div>
+      <div className="rp-sign">
+        <div>{T.elaborado}</div>
+        <div>{T.revisado}</div>
       </div>
-    </div>
-  );
-}
-
-function MetricBox({ label, value, status }) {
-  const color = status ? getStatusColor(status) : "#0f172a";
-  const bg = status ? CBg[status] : "#f8fafc";
-  return (
-    <div style={{ background: bg, borderRadius: 6, padding: "8px 10px", textAlign: "center", border: status ? `1px solid ${color}40` : "none" }}>
-      <div style={{ fontSize: 8, fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.3 }}>{label}</div>
-      <div style={{ fontSize: 13, fontWeight: 700, fontFamily: "JetBrains Mono, monospace", color, marginTop: 2 }}>{value}</div>
-    </div>
-  );
-}
-
-function Husillo2KRow({ res, title, sub, accent, T }) {
-  if (!res) return null;
-  const utilSt = window.statusUtilizacion(res.porcentajeUtilizacion);
-  const permSt = window.statusPermanencia(res.tiempoPermanencia, res.tiempoMaxMaterial);
-  const ldSt = window.statusRatioLD(res.ratioLD);
-  return (
-    <div style={{ background: "#f8fafc", borderRadius: 8, padding: "8px 12px", borderLeft: `3px solid ${accent}` }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 5 }}>
-        <div style={{ fontSize: 10, fontWeight: 700, color: accent, textTransform: "uppercase", letterSpacing: 0.6 }}>{title}</div>
-        <div style={{ fontSize: 9, color: "#94a3b8", fontFamily: "JetBrains Mono, monospace" }}>{sub}</div>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
-        <MetricBox label={T.utilizacion} value={fmtPct(res.porcentajeUtilizacion)} status={utilSt} />
-        <MetricBox label={T.permanencia} value={res.tiempoPermanencia != null ? `${fmt(res.tiempoPermanencia, 1)} ${T.min}` : "—"} status={permSt} />
-        <MetricBox label="L/D" value={fmt(res.ratioLD)} status={ldSt} />
-        <MetricBox label={T.dosisReal} value={res.cm3DosisReal != null ? `${fmt(res.cm3DosisReal)} cm³` : "—"} />
-      </div>
+      <footer className="rp-foot">
+        <span style={{ whiteSpace: "nowrap" }}>Walter Pack, {T.sub.toLowerCase()}</span>
+        <span>{T.pie}</span>
+        <span style={{ whiteSpace: "nowrap" }}>{T.pagina}</span>
+      </footer>
     </div>
   );
 }

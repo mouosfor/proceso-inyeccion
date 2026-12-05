@@ -54,6 +54,10 @@ function useProcesoState() {
   const [celula, setCelula] = React.useState("SALA BLANCA");
   const [tipoInyeccion, setTipoInyeccion] = React.useState("1K"); // "1K" | "2K"
   const [tCiclo, setTCiclo] = React.useState("");
+  // Fases del ciclo (además del enfriamiento), en segundos
+  const [tInyeccionFase, setTInyeccionFase] = React.useState("2");      // llenado
+  const [tMantenimiento, setTMantenimiento] = React.useState("4");      // mantenimiento / compactación
+  const [tApertura, setTApertura] = React.useState("3");                // apertura + expulsión + cierre
 
   // Componente 1
   const [materialNombre, setMaterialNombre] = React.useState("PMMA");
@@ -144,10 +148,16 @@ function useProcesoState() {
   const tRefrigUsado = tipoInyeccion === "2K"
     ? Math.max(c1.tiempoRefrigeracion || 0, c2.tiempoRefrigeracion || 0) || null
     : c1.tiempoRefrigeracion;
-  // Ciclo estimado: la refrigeración suele ocupar ~60% del ciclo
-  const tCicloEstimado = tRefrigUsado != null && tRefrigUsado > 0 ? tRefrigUsado / 0.60 : null;
+  // Ciclo estimado = enfriamiento + inyección + mantenimiento + apertura/expulsión/cierre
+  const tFasesN = (parseFloat(tInyeccionFase) || 0) + (parseFloat(tMantenimiento) || 0) + (parseFloat(tApertura) || 0);
+  const tCicloEstimado = tRefrigUsado != null && tRefrigUsado > 0 ? tRefrigUsado + tFasesN : null;
+  const pctEnfriamiento = tCicloEstimado ? (tRefrigUsado / tCicloEstimado) * 100 : null;
 
   const tCicloN = parseFloat(tCiclo) || 0;
+  // Piezas/hora = 3600 / ciclo × cavidades (con el ciclo introducido, o el estimado si no hay)
+  const cavPH = parseFloat(nCavidades) || 1;
+  const tCicloPH = tCicloN > 0 ? tCicloN : tCicloEstimado;
+  const piezasHora = tCicloPH > 0 ? (3600 / tCicloPH) * cavPH : null;
   const is2K = tipoInyeccion === "2K";
 
   // Valores combinados (en 2K se suman; en 1K = componente 1)
@@ -187,9 +197,10 @@ function useProcesoState() {
   const fuerzaColada = supColadaMm2 > 0 && presionMaxima > 0
     ? (supColadaMm2 / 100) * presionMaxima * coefSegN / 1000
     : 0;
-  // Correderas con cierre por plano inclinado
+  // Correderas con cierre por plano inclinado: la componente en dirección de apertura
+  // de la fuerza lateral es F_lateral · tan(α) (sin rozamiento).
   const fuerzaCorrederas = supCorrMm2 > 0 && nCorrN > 0 && presionMaxima > 0
-    ? (supCorrMm2 / 100) * nCorrN * Math.sin(anguloN * Math.PI / 180) * presionMaxima * coefSegN / 1000
+    ? (supCorrMm2 / 100) * nCorrN * Math.tan(anguloN * Math.PI / 180) * presionMaxima * coefSegN / 1000
     : 0;
   const fuerzaCierre = (fuerzaPieza + fuerzaColada + fuerzaCorrederas) || null;
   // Densidad efectiva: ponderada por volumen
@@ -286,11 +297,17 @@ function useProcesoState() {
     material: c1.material, densidad, tiempoMaxMaterial,
     pesoInyectadaN, tCicloN, volumenN, nCavN, areaPieza, fuerzaCierre,
     // Refrigeración / ciclo estimado
-    tRefrigUsado, tCicloEstimado,
+    tRefrigUsado, tCicloEstimado, pctEnfriamiento, piezasHora,
+    tInyeccionFase, setTInyeccionFase, tMantenimiento, setTMantenimiento, tApertura, setTApertura,
     inyectorasFiltradas, resultados, recomendadaIdx, ctx,
   };
 }
 
+// Nombre de planta para mostrar ("MEXICO" → "México", "BARCELONA" → "Barcelona")
+const NOMBRES_PLANTA = { MEXICO: "México", CLIENTE: "Cliente" };
+const plantaLabel = (p) => p ? (NOMBRES_PLANTA[p] || p.charAt(0) + p.slice(1).toLowerCase()) : "";
+
 Object.assign(window, {
+  plantaLabel,
   fmt, fmtPct, STATUS_COLOR, StatusDot, StatusPill, StatusBar, useProcesoState,
 });

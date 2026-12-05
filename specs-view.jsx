@@ -5,13 +5,6 @@
 // Solo lectura. No toca la lógica del selector (INYECTORAS).
 // ═══════════════════════════════════════════════════════════════
 
-const SECTION_ICON = {
-  general: "📋",
-  cierre: "🔒",
-  inyeccion: "💉",
-  perifericos: "🤖",
-};
-
 // Renderiza un valor que puede contener saltos de línea (\n) del Excel.
 function MultiLineValue({ value }) {
   const parts = String(value).split("\n");
@@ -44,58 +37,28 @@ function machinePlanta(m) {
   return "BARCELONA";
 }
 
-// ─── Tarjeta de una sección (Generalidades / Cierre / …) ───
-function SectionCard({ sectionKey, sectionLabel, fields, data, showEmpty }) {
+// ─── Una sección de la ficha (Generalidades / Cierre / …) ───
+function SectionCard({ sectionLabel, fields, data, showEmpty }) {
   const rows = Object.keys(fields).filter(k => showEmpty || hasValue(data[k]));
   if (rows.length === 0) return null;
 
   return (
-    <div style={{
-      background: "#fff",
-      borderRadius: 14,
-      border: "1px solid #e5e7eb",
-      overflow: "hidden",
-      boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-    }}>
-      <div style={{
-        padding: "12px 16px",
-        background: "linear-gradient(135deg, #6366f115, #6366f108)",
-        borderBottom: "1px solid #eef2f7",
-        display: "flex", alignItems: "center", gap: 8,
-        fontSize: 13, fontWeight: 700, color: "#0f172a",
-      }}>
-        <span>{SECTION_ICON[sectionKey] || "•"}</span>
-        {sectionLabel}
-      </div>
-      <div>
-        {rows.map((k, i) => {
-          const empty = !hasValue(data[k]);
-          return (
-            <div key={k} style={{
-              display: "grid",
-              gridTemplateColumns: "minmax(0, 1.3fr) minmax(0, 1fr)",
-              gap: 12,
-              padding: "8px 16px",
-              background: i % 2 ? "#fafbfc" : "#fff",
-              fontSize: 12.5,
-              alignItems: "start",
-            }}>
-              <div style={{ color: "#64748b" }}>{fields[k]}</div>
-              <div style={{
-                color: empty ? "#cbd5e1" : "#0f172a",
-                fontWeight: empty ? 400 : 600,
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: 12,
-                textAlign: "right",
-                wordBreak: "break-word",
-              }}>
-                {empty ? "—" : <MultiLineValue value={data[k]} />}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <section className="panel">
+      <div className="panel-head"><h2>{sectionLabel}</h2></div>
+      <table className="spec">
+        <tbody>
+          {rows.map(k => {
+            const empty = !hasValue(data[k]);
+            return (
+              <tr key={k}>
+                <th scope="row">{fields[k]}</th>
+                <td className={empty ? "na" : ""}>{empty ? "—" : <MultiLineValue value={data[k]} />}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
@@ -104,48 +67,29 @@ function MachineSheet({ machine, showEmpty }) {
   const FL = window.MACHINE_FIELD_LABELS;
   const SL = window.MACHINE_SECTION_LABELS;
   const g = machine.general;
+  const meta = [g.marca, hasValue(g.anio) ? g.anio : null, hasValue(g.especificacion) && g.especificacion !== "*" ? g.especificacion : null]
+    .filter(Boolean).join(", ");
 
   return (
     <div>
-      {/* Cabecera de la ficha */}
-      <div style={{
-        display: "flex", alignItems: "center", gap: 16, marginBottom: 20,
-        padding: "18px 20px", borderRadius: 16,
-        background: "linear-gradient(135deg, #0f172a, #1e293b)",
-        color: "#fff",
-      }}>
-        <div style={{
-          minWidth: 56, height: 56, borderRadius: 12,
-          background: "rgba(99,102,241,0.25)", border: "1px solid rgba(99,102,241,0.5)",
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-        }}>
-          <div style={{ fontSize: 9, opacity: 0.7, letterSpacing: 0.5 }}>INY</div>
-          <div style={{ fontSize: 20, fontWeight: 800, lineHeight: 1, fontFamily: "'JetBrains Mono', monospace" }}>
-            {machine.numero}
-          </div>
+      <div className="panel sheet-head">
+        <div>
+          <div className="hint">Inyectora {machine.numero}, {nombrePlantaSpecs(machinePlanta(machine))}</div>
+          <h2 className="rec-name"><MultiLineValue value={machineTitle(machine)} /></h2>
+          {meta && <div className="rec-meta">{meta}</div>}
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.2 }}>
-            <MultiLineValue value={machineTitle(machine)} />
-          </div>
-          <div style={{ fontSize: 12, opacity: 0.8, marginTop: 2 }}>
-            {g.marca}{hasValue(g.anio) ? ` · ${g.anio}` : ""}{hasValue(g.especificacion) && g.especificacion !== "*" ? ` · ${g.especificacion}` : ""}
-          </div>
-        </div>
-        <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 9, opacity: 0.7, letterSpacing: 0.5 }}>FUERZA CIERRE</div>
-          <div style={{ fontSize: 20, fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}>
-            {hasValue(machine.cierre.fuerzaCierre) ? `${machine.cierre.fuerzaCierre} Tn` : "—"}
+        <div className="rec-ton">
+          <div className="hint">Fuerza de cierre</div>
+          <div className="big-figure">
+            {hasValue(machine.cierre.fuerzaCierre) ? <>{machine.cierre.fuerzaCierre}<small>t</small></> : "—"}
           </div>
         </div>
       </div>
 
-      {/* Secciones */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div className="sheet-grid">
         {["general", "cierre", "inyeccion", "perifericos"].map(sec => (
           <SectionCard
             key={sec}
-            sectionKey={sec}
             sectionLabel={SL[sec]}
             fields={FL[sec]}
             data={machine[sec]}
@@ -156,6 +100,8 @@ function MachineSheet({ machine, showEmpty }) {
     </div>
   );
 }
+
+const nombrePlantaSpecs = (p) => window.plantaLabel(p);
 
 const PLANTAS = ["BARCELONA", "IGORRE", "ALICANTE", "MEXICO"];
 
@@ -208,129 +154,61 @@ function SpecsView({ initialNumero }) {
 
   const selected = machines.find(m => m.numero === selNum) || filtered[0] || null;
 
-  const inputStyle = {
-    width: "100%", padding: "9px 12px", borderRadius: 10,
-    border: "1px solid #d1d5db", fontSize: 13, fontFamily: "Inter, sans-serif",
-    outline: "none", background: "#fff",
-  };
-
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto", padding: "24px 28px" }}>
-      {/* Encabezado */}
-      <div style={{ marginBottom: 18 }}>
-        <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>📋 Ficha técnica de máquinas</div>
-        <div style={{ fontSize: 12.5, color: "#64748b", marginTop: 3 }}>
-          Especificaciones completas de {machines.length} inyectoras · fuente: Excel de centros productivos y hojas técnicas oficiales de fabricante
-        </div>
+    <div className="page">
+      <div className="page-head">
+        <h1>Fichas técnicas</h1>
+        <p>Especificaciones de {machines.length} inyectoras, tomadas del Excel de centros productivos y de las hojas técnicas de cada fabricante.</p>
       </div>
 
-      {/* Filtro de planta */}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-        {plantas.map(p => (
-          <button
-            key={p}
-            onClick={() => setPlantaFiltro(p)}
-            style={{
-              padding: "8px 16px", borderRadius: 10, fontSize: 12.5, cursor: "pointer",
-              border: plantaFiltro === p ? "1px solid #0f172a" : "1px solid #e5e7eb",
-              background: plantaFiltro === p ? "#0f172a" : "#fff",
-              color: plantaFiltro === p ? "#fff" : "#475569",
-              fontWeight: plantaFiltro === p ? 700 : 600,
-              fontFamily: "Inter, sans-serif", transition: "all .15s ease",
-            }}
-          >{p === "TODAS" ? "Todas las plantas" : p.charAt(0) + p.slice(1).toLowerCase()}</button>
-        ))}
-      </div>
-
-      {/* Barra de herramientas */}
-      <div style={{
-        display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap",
-        marginBottom: 16, padding: "12px 14px", background: "#fff",
-        borderRadius: 12, border: "1px solid #e5e7eb",
-      }}>
-        <div style={{ flex: "1 1 240px", minWidth: 200, position: "relative" }}>
-          <input
-            style={{ ...inputStyle, paddingLeft: 32 }}
-            placeholder="Buscar por nº, marca, modelo…"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
-          <span style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", fontSize: 13 }}>🔎</span>
-        </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {marcas.map(mk => (
-            <button
-              key={mk}
-              onClick={() => setMarcaFiltro(mk)}
-              style={{
-                padding: "7px 12px", borderRadius: 999, fontSize: 12, cursor: "pointer",
-                border: marcaFiltro === mk ? "1px solid #6366f1" : "1px solid #e5e7eb",
-                background: marcaFiltro === mk ? "#6366f1" : "#fff",
-                color: marcaFiltro === mk ? "#fff" : "#475569",
-                fontWeight: marcaFiltro === mk ? 700 : 500,
-                fontFamily: "Inter, sans-serif", transition: "all .15s ease",
-              }}
-            >{mk === "TODAS" ? "Todas" : mk}</button>
+      <div className="toolbar">
+        <div className="chips" role="group" aria-label="Planta">
+          {plantas.map(p => (
+            <button key={p} aria-pressed={plantaFiltro === p} onClick={() => setPlantaFiltro(p)}>
+              {p === "TODAS" ? "Todas las plantas" : nombrePlantaSpecs(p)}
+            </button>
           ))}
         </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#64748b", cursor: "pointer", marginLeft: "auto" }}>
+        <input
+          className="input"
+          type="search"
+          placeholder="Buscar por número, marca o modelo"
+          aria-label="Buscar máquina"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+        />
+        <select className="input" style={{ width: "auto", minWidth: 160 }} value={marcaFiltro} onChange={e => setMarcaFiltro(e.target.value)} aria-label="Marca">
+          {marcas.map(mk => <option key={mk} value={mk}>{mk === "TODAS" ? "Todas las marcas" : mk}</option>)}
+        </select>
+        <label className="hint" style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", marginLeft: "auto" }}>
           <input type="checkbox" checked={showEmpty} onChange={e => setShowEmpty(e.target.checked)} />
           Mostrar campos vacíos
         </label>
       </div>
 
-      {/* Maestro-detalle */}
-      <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gap: 18, alignItems: "start" }}>
-        {/* Lista de máquinas */}
-        <div style={{
-          background: "#fff", borderRadius: 14, border: "1px solid #e5e7eb",
-          overflow: "hidden", position: "sticky", top: 72,
-          maxHeight: "calc(100vh - 96px)", overflowY: "auto",
-        }}>
-          <div style={{ padding: "10px 14px", fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: 0.5, borderBottom: "1px solid #f1f5f9" }}>
-            {filtered.length} MÁQUINA{filtered.length === 1 ? "" : "S"}
-          </div>
+      <div className="specs">
+        <nav className="panel mlist" aria-label="Máquinas">
+          <div className="panel-head"><span className="aside">{filtered.length} {filtered.length === 1 ? "máquina" : "máquinas"}</span></div>
           {filtered.length === 0 && (
-            <div style={{ padding: 20, fontSize: 12.5, color: "#94a3b8", textAlign: "center" }}>Sin resultados</div>
+            <div className="panel-body hint">Ninguna máquina coincide con la búsqueda.</div>
           )}
-          {filtered.map(m => {
-            const active = m.numero === selNum;
-            return (
-              <button
-                key={m.numero}
-                onClick={() => setSelNum(m.numero)}
-                style={{
-                  width: "100%", textAlign: "left", cursor: "pointer",
-                  padding: "10px 14px", border: "none",
-                  borderLeft: active ? "3px solid #6366f1" : "3px solid transparent",
-                  background: active ? "#eef2ff" : "transparent",
-                  display: "flex", alignItems: "center", gap: 10,
-                  fontFamily: "Inter, sans-serif",
-                }}
-              >
-                <span style={{
-                  minWidth: 30, textAlign: "center", fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 13, fontWeight: 800, color: active ? "#6366f1" : "#94a3b8",
-                }}>{m.numero}</span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {machineTitle(m)}
-                  </span>
-                  <span style={{ display: "block", fontSize: 11, color: "#94a3b8" }}>
-                    {m.general.marca}{hasValue(m.cierre.fuerzaCierre) ? ` · ${m.cierre.fuerzaCierre} Tn` : ""}
-                    {plantaFiltro === "TODAS" ? ` · ${machinePlanta(m)}` : ""}
-                  </span>
+          {filtered.map(m => (
+            <button key={m.numero} aria-current={m.numero === selNum ? "true" : undefined} onClick={() => setSelNum(m.numero)}>
+              <span className="n">{m.numero}</span>
+              <span style={{ minWidth: 0 }}>
+                <span className="t">{machineTitle(m)}</span>
+                <span className="s">
+                  {[m.general.marca, hasValue(m.cierre.fuerzaCierre) ? `${m.cierre.fuerzaCierre} t` : null, plantaFiltro === "TODAS" ? nombrePlantaSpecs(machinePlanta(m)) : null].filter(Boolean).join(", ")}
                 </span>
-              </button>
-            );
-          })}
-        </div>
+              </span>
+            </button>
+          ))}
+        </nav>
 
-        {/* Ficha */}
         <div>
           {selected
             ? <MachineSheet machine={selected} showEmpty={showEmpty} />
-            : <div style={{ padding: 40, textAlign: "center", color: "#94a3b8" }}>Selecciona una máquina</div>}
+            : <div className="panel panel-body hint">Elige una máquina de la lista.</div>}
         </div>
       </div>
     </div>

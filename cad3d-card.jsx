@@ -21,6 +21,235 @@ function loadOcct() {
   return _occtPromise;
 }
 
+// three.js (UMD + OrbitControls clásico) — se carga solo cuando hay un modelo que mostrar.
+const THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.147.0";
+let _threePromise = null;
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error(`No se pudo cargar ${src}`));
+    document.head.appendChild(s);
+  });
+}
+function loadThree() {
+  if (_threePromise) return _threePromise;
+  _threePromise = (async () => {
+    if (!window.THREE) await loadScript(`${THREE_CDN}/build/three.min.js`);
+    if (!window.THREE.OrbitControls) await loadScript(`${THREE_CDN}/examples/js/controls/OrbitControls.js`);
+    return window.THREE;
+  })();
+  _threePromise.catch(() => { _threePromise = null; });
+  return _threePromise;
+}
+
+// Vistas: dirección desde la que mira la cámara (Z = dirección de apertura del molde,
+// la misma sobre la que se calcula el área proyectada).
+const VIEWS = {
+  iso:    { label: "Isométrica", dir: [1, -1, 0.8] },
+  planta: { label: "Planta",     dir: [0, 0, 1] },
+  alzado: { label: "Alzado",     dir: [0, -1, 0] },
+  perfil: { label: "Perfil",     dir: [1, 0, 0] },
+};
+const MAX_EDGE_TRIS = 400000; // por encima, calcular aristas es demasiado lento
+
+function Model3DViewer({ geometry, dims, eje = "z" }) {
+  const wrapRef = React.useRef(null);
+  const hostRef = React.useRef(null);
+  const ctx = React.useRef({});
+  const [error, setError] = React.useState("");
+  const [loading, setLoading] = React.useState(true);
+  const [view, setView] = React.useState("iso");
+  const [showEdges, setShowEdges] = React.useState(true);
+  const [isFull, setIsFull] = React.useState(false);
+  const ejeRef = React.useRef(eje);
+  ejeRef.current = eje;
+
+  // Montaje de la escena para la geometría actual
+  React.useEffect(() => {
+    if (!geometry) return;
+    let disposed = false;
+    setLoading(true);
+    setError("");
+
+    loadThree().then(THREE => {
+      if (disposed || !hostRef.current) return;
+      const host = hostRef.current;
+      const w = host.clientWidth || 300, h = host.clientHeight || 260;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+      host.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(30, w / h, 0.1, 1e6);
+      camera.up.set(0, 0, 1);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x5f646b, 0.6));
+      const key = new THREE.DirectionalLight(0xffffff, 0.55);
+      key.position.set(1, -0.6, 1.4);
+      camera.add(key);
+      scene.add(camera);
+
+      const material = new THREE.MeshStandardMaterial({
+        color: 0xa3a9b0, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+      });
+      const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x2b2e33, transparent: true, opacity: 0.55 });
+      const group = new THREE.Group();
+      const edgeObjs = [];
+      const geoms = [];
+
+      const addGeometry = (g) => {
+        if (!g.attributes.normal) g.computeVertexNormals();
+        geoms.push(g);
+        group.add(new THREE.Mesh(g, material));
+        const tris = g.index ? g.index.count / 3 : g.attributes.position.count / 3;
+        if (tris <= MAX_EDGE_TRIS) {
+          const eg = new THREE.EdgesGeometry(g, 25);
+          geoms.push(eg);
+          const lines = new THREE.LineSegments(eg, edgeMaterial);
+          edgeObjs.push(lines);
+          group.add(lines);
+        }
+      };
+
+      if (geometry.flatTriangles) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(geometry.flatTriangles, 3));
+        addGeometry(g);
+      }
+      for (const m of geometry.meshes || []) {
+        const pos = m.attributes?.position?.array;
+        if (!pos) continue;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        if (m.attributes.normal?.array) g.setAttribute("normal", new THREE.Float32BufferAttribute(m.attributes.normal.array, 3));
+        if (m.index?.array) g.setIndex(Array.from(m.index.array));
+        addGeometry(g);
+      }
+      scene.add(group);
+
+      // Centrar en el origen
+      const box = new THREE.Box3().setFromObject(group);
+      const center = box.getCenter(new THREE.Vector3());
+      group.position.sub(center);
+      const radius = box.getBoundingSphere(new THREE.Sphere()).radius || 1;
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.12;
+      controls.minDistance = radius * 0.3;
+      controls.maxDistance = radius * 20;
+
+      const applyView = (key) => {
+        // Planta = mirar según la dirección de apertura elegida
+        const plantaDir = { z: [0, 0, 1], y: [0, -1, 0], x: [1, 0, 0] }[ejeRef.current];
+        const d = new THREE.Vector3(...(key === "planta" ? plantaDir : VIEWS[key].dir)).normalize();
+        // Vector "arriba" de la pantalla: perpendicular a la dirección de mirada
+        if (key === "planta" && ejeRef.current === "z") camera.up.set(0, 1, 0);
+        else camera.up.set(0, 0, 1);
+        // Encuadre: el ángulo limitante es el menor entre el vertical y el horizontal
+        const vFov = camera.fov * Math.PI / 180;
+        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+        const dist = radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.02;
+        camera.position.copy(d.multiplyScalar(dist));
+        camera.near = dist / 100;
+        camera.far = dist * 100;
+        camera.updateProjectionMatrix();
+        controls.target.set(0, 0, 0);
+        controls.update();
+      };
+      applyView("iso");
+
+      let raf = 0;
+      const loop = () => { raf = requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); };
+      loop();
+
+      const ro = new ResizeObserver(() => {
+        const W = host.clientWidth, H = host.clientHeight;
+        if (!W || !H) return;
+        renderer.setSize(W, H);
+        camera.aspect = W / H;
+        camera.updateProjectionMatrix();
+      });
+      ro.observe(host);
+
+      ctx.current = {
+        applyView,
+        setEdges: (v) => edgeObjs.forEach(o => { o.visible = v; }),
+        hasEdges: edgeObjs.length > 0,
+        dispose: () => {
+          cancelAnimationFrame(raf);
+          ro.disconnect();
+          controls.dispose();
+          geoms.forEach(g => g.dispose());
+          material.dispose();
+          edgeMaterial.dispose();
+          renderer.dispose();
+          renderer.domElement.remove();
+        },
+      };
+      setView("iso");
+      setShowEdges(true);
+      setLoading(false);
+    }).catch(e => {
+      if (!disposed) { setError(e.message || "No se pudo iniciar el visor 3D"); setLoading(false); }
+    });
+
+    return () => {
+      disposed = true;
+      ctx.current.dispose?.();
+      ctx.current = {};
+    };
+  }, [geometry]);
+
+  // Al cambiar la apertura, mostrar la planta según el nuevo eje
+  React.useEffect(() => {
+    if (!ctx.current.applyView) return;
+    setView("planta");
+    ctx.current.applyView("planta");
+  }, [eje]);
+
+  React.useEffect(() => {
+    const onFs = () => setIsFull(document.fullscreenElement === wrapRef.current);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const pickView = (k) => { setView(k); ctx.current.applyView?.(k); };
+  const toggleEdges = () => { const v = !showEdges; setShowEdges(v); ctx.current.setEdges?.(v); };
+  const toggleFull = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else wrapRef.current?.requestFullscreen?.();
+  };
+
+  return (
+    <div className={`viewer${isFull ? " is-full" : ""}`} ref={wrapRef}>
+      <div className="viewer-bar">
+        <div className="seg" role="group" aria-label="Vista">
+          {Object.entries(VIEWS).map(([k, v]) => (
+            <button key={k} aria-pressed={view === k} onClick={() => pickView(k)} disabled={loading || !!error}>{v.label}</button>
+          ))}
+        </div>
+        <button className="btn btn-sm" aria-pressed={showEdges} onClick={toggleEdges} disabled={loading || !!error || !ctx.current.hasEdges}>
+          {showEdges ? "Ocultar aristas" : "Mostrar aristas"}
+        </button>
+        <button className="btn btn-sm" onClick={toggleFull} disabled={loading || !!error}>
+          {isFull ? "Salir de pantalla completa" : "Pantalla completa"}
+        </button>
+      </div>
+      <div className="viewer-stage" ref={hostRef}>
+        {loading && !error && <div className="viewer-msg"><span className="spinner" />Preparando visor</div>}
+        {error && <div className="viewer-msg alert">{error}</div>}
+        {dims && !error && <div className="viewer-dims">{dims}</div>}
+      </div>
+      <div className="note">Arrastra para girar, rueda para acercar, botón derecho para desplazar. La planta mira según el eje de apertura.</div>
+    </div>
+  );
+}
+
 async function parseSTL(file) {
   const buf = await file.arrayBuffer();
   const view = new DataView(buf);
@@ -111,16 +340,27 @@ function computeStats({ flatTriangles, meshes }) {
     width: maxX - minX,
     length: maxY - minY,
     height: maxZ - minZ,
-    minX, minY, maxX, maxY,
+    minX, minY, minZ, maxX, maxY, maxZ,
     triCount,
   };
 }
 
-// Área proyectada real (mm²) sobre el plano XY, por rasterización de la malla.
-// A diferencia de ancho×largo (el rectángulo que envuelve la pieza), esto respeta
+// Ejes de apertura del molde: índices de las coordenadas del plano de proyección (u, v)
+// y del eje de apertura (w). Z → plano XY, Y → plano XZ, X → plano YZ.
+const EJES = {
+  z: { u: 0, v: 1, w: 2, label: "Z" },
+  y: { u: 0, v: 2, w: 1, label: "Y" },
+  x: { u: 1, v: 2, w: 0, label: "X" },
+};
+
+// Área proyectada real (mm²) sobre el plano perpendicular a la apertura, por rasterización
+// de la malla. A diferencia de ancho×largo (el rectángulo que envuelve la pieza), esto respeta
 // huecos: una pieza en forma de marco no "rellena" el hueco central porque ningún
 // triángulo cae ahí, así que esas celdas de la rejilla quedan sin marcar.
-function computeProjectedAreaMm2({ flatTriangles, meshes, minX, maxX, minY, maxY }) {
+function computeProjectedAreaMm2({ flatTriangles, meshes }, stats, eje = "z") {
+  const { u, v } = EJES[eje];
+  const mins = [stats.minX, stats.minY, stats.minZ], maxs = [stats.maxX, stats.maxY, stats.maxZ];
+  const minX = mins[u], maxX = maxs[u], minY = mins[v], maxY = maxs[v];
   const spanX = maxX - minX, spanY = maxY - minY;
   if (!(spanX > 0) || !(spanY > 0)) return 0;
 
@@ -155,15 +395,11 @@ function computeProjectedAreaMm2({ flatTriangles, meshes, minX, maxX, minY, maxY
       }
     }
   };
+  // a, b, c: offsets del primer componente de cada vértice dentro de arr
+  const tri = (arr, a, b, c) => markTriangle(arr[a + u], arr[a + v], arr[b + u], arr[b + v], arr[c + u], arr[c + v]);
 
   if (flatTriangles) {
-    for (let k = 0; k < flatTriangles.length; k += 9) {
-      markTriangle(
-        flatTriangles[k],   flatTriangles[k+1],
-        flatTriangles[k+3], flatTriangles[k+4],
-        flatTriangles[k+6], flatTriangles[k+7],
-      );
-    }
+    for (let k = 0; k < flatTriangles.length; k += 9) tri(flatTriangles, k, k + 3, k + 6);
   }
   if (meshes) {
     for (const mesh of meshes) {
@@ -171,14 +407,9 @@ function computeProjectedAreaMm2({ flatTriangles, meshes, minX, maxX, minY, maxY
       if (!pos) continue;
       const idx = mesh.index?.array;
       if (idx) {
-        for (let k = 0; k < idx.length; k += 3) {
-          const a = idx[k] * 3, b = idx[k+1] * 3, c = idx[k+2] * 3;
-          markTriangle(pos[a], pos[a+1], pos[b], pos[b+1], pos[c], pos[c+1]);
-        }
+        for (let k = 0; k < idx.length; k += 3) tri(pos, idx[k] * 3, idx[k + 1] * 3, idx[k + 2] * 3);
       } else {
-        for (let k = 0; k < pos.length; k += 9) {
-          markTriangle(pos[k], pos[k+1], pos[k+3], pos[k+4], pos[k+6], pos[k+7]);
-        }
+        for (let k = 0; k < pos.length; k += 9) tri(pos, k, k + 3, k + 6);
       }
     }
   }
@@ -188,23 +419,29 @@ function computeProjectedAreaMm2({ flatTriangles, meshes, minX, maxX, minY, maxY
   return count * cellW * cellH;
 }
 
-function Cad3DCard({ onApply }) {
+function Cad3DCard({ onExtracted }) {
   const [file, setFile] = React.useState(null);
   const [status, setStatus] = React.useState("idle");
   const [extracted, setExtracted] = React.useState(null);
   const [errMsg, setErrMsg] = React.useState("");
   const [progressMsg, setProgressMsg] = React.useState("");
+  const [geometry, setGeometry] = React.useState(null);
+  const [base, setBase] = React.useState(null);   // { stats, notas } del modelo cargado
+  const [eje, setEje] = React.useState("z");       // dirección de apertura del molde
   const inputRef = React.useRef();
 
   const handleFile = (f) => {
     if (!f) return;
     setFile(f);
     setExtracted(null);
+    setGeometry(null);
+    setBase(null);
+    setEje("z");
     setErrMsg("");
-    setStatus("idle");
+    analyze(f);
   };
 
-  const analyze = async () => {
+  const analyze = async (file) => {
     if (!file) return;
     setStatus("analyzing");
     setErrMsg("");
@@ -231,18 +468,12 @@ function Cad3DCard({ onApply }) {
         throw new Error(`Formato no soportado: .${ext}. Sube STL, STEP o IGES.`);
       }
 
-      const areaProyectadaMm2 = computeProjectedAreaMm2({ ...geometry, ...stats });
-
       const ext_ = file.name.split(".").pop().toUpperCase();
-      const data = {
-        volumen_cm3: +(stats.volume_mm3 / 1000).toFixed(2),
-        ancho_mm: +stats.width.toFixed(1),
-        largo_mm: +stats.length.toFixed(1),
-        alto_mm: +stats.height.toFixed(1),
-        area_proyectada_cm2: +(areaProyectadaMm2 / 100).toFixed(2),
-        notas: `${ext_}${stats.solidos ? ` · ${stats.solidos} sólido(s)` : ""} · ${stats.triCount.toLocaleString("es-ES")} triángulos`,
-      };
-      setExtracted(data);
+      setBase({
+        stats,
+        notas: `${ext_}${stats.solidos ? `, ${stats.solidos} sólido(s)` : ""}, ${stats.triCount.toLocaleString("es-ES")} triángulos`,
+      });
+      setGeometry(geometry);
       setStatus("ok");
     } catch (e) {
       console.error(e);
@@ -253,88 +484,95 @@ function Cad3DCard({ onApply }) {
     }
   };
 
-  const aplicar = () => extracted && onApply(extracted);
+  // Datos extraídos según la dirección de apertura elegida: el área se proyecta sobre el
+  // plano perpendicular a ella, y ancho/largo son las medidas en ese plano.
+  React.useEffect(() => {
+    if (!geometry || !base) return;
+    const st = base.stats;
+    const span = [st.maxX - st.minX, st.maxY - st.minY, st.maxZ - st.minZ];
+    const { u, v, w } = EJES[eje];
+    const areaMm2 = computeProjectedAreaMm2(geometry, st, eje);
+    setExtracted({
+      volumen_cm3: +(st.volume_mm3 / 1000).toFixed(2),
+      ancho_mm: +span[u].toFixed(1),
+      largo_mm: +span[v].toFixed(1),
+      alto_mm: +span[w].toFixed(1),
+      area_proyectada_cm2: +(areaMm2 / 100).toFixed(2),
+      notas: base.notas,
+    });
+  }, [geometry, base, eje]);
+
+  // Se informa al contenedor, que combina estos datos con los del plano.
+  React.useEffect(() => { onExtracted && onExtracted(extracted); }, [extracted]);
 
   return (
-    <div className="pcard pcard-cad" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div>
-        <div className="icon-bubble">🧊</div>
-        <span className="pcard-tag">Modo CAD 3D</span>
-        <h2>Análisis de archivo 3D</h2>
-        <div className="pcard-desc">
-          Sube un STL, STEP o IGES y se calculará el volumen y las dimensiones automáticamente desde la geometría.
-        </div>
-      </div>
+    <section className="panel">
+      <div className="panel-head"><h2>Modelo 3D</h2><span className="aside">STL, STEP o IGES</span></div>
+      <div className="panel-body">
+        <p className="desc">Se calcula el volumen, las dimensiones y el área proyectada real a partir de la geometría.</p>
 
-      <div
-        className="dropzone"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); }}
-        onClick={() => inputRef.current?.click()}
-        style={{
-          border: file ? "1px solid #fed7aa" : "2px dashed #fdba74",
-          padding: file ? 8 : 18, minHeight: 110,
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-          cursor: "pointer", textAlign: "center", overflow: "hidden",
-        }}>
-        <input ref={inputRef} type="file" accept=".stl,.step,.stp,.iges,.igs"
-          style={{ display: "none" }} onChange={(e) => handleFile(e.target.files[0])} />
-        {file ? (
-          <div>
-            <div style={{ fontSize: 24, marginBottom: 4 }}>🧊</div>
-            <div style={{ fontSize: 12, fontWeight: 600 }}>{file.name}</div>
-            <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>{(file.size / 1024).toFixed(0)} KB</div>
-          </div>
-        ) : (
-          <div>
-            <div style={{ fontSize: 22, marginBottom: 4, color: "#f97316" }}>⬆</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "#0f172a" }}>Arrastra un CAD 3D</div>
-            <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>STL · STEP · IGES</div>
+        <div
+          className="drop"
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inputRef.current?.click(); } }}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); }}
+          onClick={() => inputRef.current?.click()}>
+          <input ref={inputRef} type="file" accept=".stl,.step,.stp,.iges,.igs"
+            style={{ display: "none" }} onChange={(e) => handleFile(e.target.files[0])} />
+          {file ? (
+            <>
+              <b>{file.name}</b>
+              <small>{(file.size / 1024).toFixed(0)} KB</small>
+            </>
+          ) : (
+            <>
+              <b>Arrastra el modelo aquí</b>
+              <small>o haz clic para elegir un archivo. Se analiza y se muestra al momento.</small>
+            </>
+          )}
+        </div>
+
+        {status === "analyzing" && (
+          <div className="progress"><span className="spinner" />{progressMsg || "Procesando"}</div>
+        )}
+        {status === "error" && (
+          <div className="alert">{errMsg}</div>
+        )}
+        {geometry && (
+          <div className="field">
+            <span>Apertura del molde <small>eje del archivo</small></span>
+            <div className="seg" role="group" aria-label="Dirección de apertura del molde">
+              {["x", "y", "z"].map(k => (
+                <button key={k} aria-pressed={eje === k} onClick={() => setEje(k)}>{EJES[k].label}</button>
+              ))}
+            </div>
           </div>
         )}
-      </div>
-
-      <button onClick={analyze} disabled={!file || status === "analyzing"} className="btn-cta">
-        {status === "analyzing" ? "ANALIZANDO…" : "ANALIZAR CAD"}
-      </button>
-
-      {status === "analyzing" && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, padding: 4 }}>
-          <div style={{ width: 22, height: 22, border: "2px solid #e1e5ea", borderTopColor: "#f97316", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-          <div style={{ fontSize: 11, color: "#64748b" }}>{progressMsg || "Procesando…"}</div>
-        </div>
-      )}
-      {status === "error" && (
-        <div style={{ padding: 10, background: "#fde8e8", color: "#a11212", borderRadius: 6, fontSize: 11 }}>
-          <b>Error:</b> {errMsg}
-        </div>
-      )}
-      {extracted && (
-        <>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", letterSpacing: 0.6, textTransform: "uppercase" }}>
-            Datos extraídos
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <window.DatoExtraido label="Volumen" value={extracted.volumen_cm3} suffix="cm³" />
-            <window.DatoExtraido label="Área proyectada" value={extracted.area_proyectada_cm2} suffix="cm²" />
-            <window.DatoExtraido label="Ancho" value={extracted.ancho_mm} suffix="mm" />
-            <window.DatoExtraido label="Largo" value={extracted.largo_mm} suffix="mm" />
-            <window.DatoExtraido label="Alto" value={extracted.alto_mm} suffix="mm" />
-          </div>
-          <div style={{ fontSize: 10, color: "#94a3b8" }}>
-            El área proyectada (no ancho×largo) es la que se usa para calcular la fuerza de cierre — respeta huecos y formas no rectangulares.
-          </div>
-          {extracted.notas && (
-            <div style={{ padding: "8px 10px", background: "#f1f5f9", borderRadius: 6, fontSize: 11, color: "#475569", fontStyle: "italic" }}>
-              {extracted.notas}
+        {geometry && extracted && (
+          <Model3DViewer
+            geometry={geometry}
+            eje={eje}
+            dims={`${extracted.ancho_mm.toLocaleString("es-ES")} × ${extracted.largo_mm.toLocaleString("es-ES")} × ${extracted.alto_mm.toLocaleString("es-ES")} mm`} />
+        )}
+        {extracted && (
+          <>
+            <div className="extracted">
+              <window.DatoExtraido label="Volumen" value={extracted.volumen_cm3} suffix="cm³" />
+              <window.DatoExtraido label="Área proyectada" value={extracted.area_proyectada_cm2} suffix="cm²" />
+              <window.DatoExtraido label="Ancho" value={extracted.ancho_mm} suffix="mm" />
+              <window.DatoExtraido label="Largo" value={extracted.largo_mm} suffix="mm" />
+              <window.DatoExtraido label="Alto" value={extracted.alto_mm} suffix="mm" />
             </div>
-          )}
-          <button onClick={aplicar} className="btn-cta">
-            APLICAR Y RECOMENDAR MÁQUINA →
-          </button>
-        </>
-      )}
-    </div>
+            <div className="note">
+              El área proyectada se mide sobre el plano perpendicular al eje {EJES[eje].label}. Comprueba en la vista Planta que se ve la pieza como desde el molde: esa es el área que se usa para la fuerza de cierre.
+              {extracted.notas ? ` Archivo: ${extracted.notas}.` : ""}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 

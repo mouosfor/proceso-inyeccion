@@ -37,43 +37,30 @@ function App() {
   };
 
   const tabBtn = (key, label) => (
-    <button onClick={() => setTab(key)} style={{
-      padding: "10px 20px", border: "none", background: "transparent",
-      borderBottom: tab === key ? "2px solid #6366f1" : "2px solid transparent",
-      color: tab === key ? "#0f172a" : "#64748b",
-      fontSize: 13, fontWeight: tab === key ? 700 : 500,
-      cursor: "pointer", letterSpacing: 0.3, marginBottom: -1,
-      fontFamily: "Inter, sans-serif",
-      transition: "all .15s ease",
-    }}>{label}</button>
+    <button onClick={() => setTab(key)} aria-current={tab === key ? "page" : undefined}>{label}</button>
   );
 
   return (
-    <div style={{ minHeight: "100vh", background: "transparent", display: "flex", flexDirection: "column" }}>
-      <header style={{
-        background: "rgba(255,255,255,0.88)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
-        borderBottom: "1px solid rgba(229,232,236,0.6)",
-        padding: "0 28px", display: "flex", alignItems: "center", gap: 24,
-        height: 56, position: "sticky", top: 0, zIndex: 10,
-      }} className="no-print">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }} onClick={() => setTab("dashboard")}>
-            <img src="logo.png?v=wp1" alt="Walter Pack" style={{ height: 34, width: "auto" }} />
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", lineHeight: 1.1 }}>Proceso Inyección</div>
-              <div style={{ fontSize: 10, color: "#64748b" }}>Cumplimiento de máquina</div>
-            </div>
-          </div>
-        <div style={{ display: "flex", gap: 0, marginLeft: 20, alignItems: "stretch", height: "100%" }}>
-          {tabBtn("dashboard", "🏠 Inicio")}
-          {tabBtn("plano", "📐 Plano")}
-          {tabBtn("maquina", "⚙ Selector de máquina")}
-          {tabBtn("fichas", "📋 Fichas técnicas")}
-        </div>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <header className="topbar no-print">
+        <button className="brand" onClick={() => setTab("dashboard")} aria-label="Ir al inicio">
+          <img src="logo.png?v=wp1" alt="Walter Pack" />
+          <span className="brand-name">Proceso de inyección</span>
+        </button>
+        <nav className="nav">
+          {tabBtn("dashboard", "Inicio")}
+          {tabBtn("maquina", "Selector de máquina")}
+          {tabBtn("plano", "Plano y CAD")}
+          {tabBtn("fichas", "Fichas técnicas")}
+        </nav>
       </header>
 
-      <main style={{ flex: 1, background: tab === "dashboard" ? "#f8fafc" : "transparent" }} className="no-print">
+      <main style={{ flex: 1 }} className="no-print">
         {tab === "dashboard" && <window.DashboardHome onGoToMaquina={() => setTab("maquina")} onGoToPlano={() => setTab("plano")} />}
-        {tab === "plano" && <window.PlanoTab onApply={onApplyExtracted} onGoToMaquina={() => setTab("maquina")} />}
+        {/* Siempre montada (oculta) para no perder el plano y el 3D cargados al ir al selector */}
+        <div style={{ display: tab === "plano" ? undefined : "none" }}>
+          <window.PlanoTab onApply={onApplyExtracted} onGoToMaquina={() => setTab("maquina")} />
+        </div>
         {tab === "maquina" && <window.MatchmakerView s={s} onSelectMachine={(item) => setSelectedMachineName(item.maquina.maquina)} selectedMachineName={selectedMachineName} onVerFicha={onVerFicha} />}
         {tab === "fichas" && <window.SpecsView initialNumero={fichaObjetivo} />}
       </main>
