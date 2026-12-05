@@ -56,8 +56,8 @@ function useProcesoState() {
   const [tCiclo, setTCiclo] = React.useState("");
   // Fases del ciclo (además del enfriamiento), en segundos
   const [tInyeccionFase, setTInyeccionFase] = React.useState("2");      // llenado
-  const [tMantenimiento, setTMantenimiento] = React.useState("4");      // mantenimiento / compactación
-  const [tApertura, setTApertura] = React.useState("3");                // apertura + expulsión + cierre
+  const [tMantenimiento, setTMantenimiento] = React.useState("10");      // mantenimiento / compactación
+  const [tApertura, setTApertura] = React.useState("8");                // apertura + expulsión + cierre
 
   // Componente 1
   const [materialNombre, setMaterialNombre] = React.useState("PMMA");
