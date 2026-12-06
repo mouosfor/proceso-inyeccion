@@ -50,7 +50,7 @@
   .topbar {
     position: sticky; top: 0; z-index: 10;
     display: flex; align-items: stretch; gap: 32px;
-    height: 52px; padding: 0 24px;
+    height: 52px; padding: 0 clamp(24px, 3vw, 64px);
     background: var(--paper); border-bottom: 1px solid var(--rule);
   }
   .brand { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
@@ -66,7 +66,7 @@
   .nav button[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--brand); }
 
   /* ── Bloques comunes ────────────────────────────────────── */
-  .page { max-width: 1180px; margin: 0 auto; padding: 32px 24px 48px; }
+  .page { width: 100%; padding: 32px clamp(24px, 3vw, 64px) 48px; }
   .page-head { margin-bottom: 24px; }
   .page-head h1 { font-size: 22px; }
   .page-head p { margin: 6px 0 0; color: var(--ink-2); max-width: 70ch; }
@@ -119,9 +119,17 @@
   .hint b { color: var(--ink); font-weight: 600; }
 
   /* ── Selector: barra lateral ────────────────────────────── */
-  .workspace { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: calc(100vh - 52px); }
-  .sidebar { background: var(--paper); border-right: 1px solid var(--rule); overflow-y: auto; }
-  .fs { padding: 16px 18px; border-bottom: 1px solid var(--rule-soft); display: flex; flex-direction: column; gap: 10px; }
+  .workspace { display: grid; grid-template-columns: clamp(320px, 21vw, 420px) minmax(0, 1fr); min-height: calc(100vh - 52px); }
+  .sidebar { background: var(--paper); border-right: 1px solid var(--rule); overflow-y: auto; position: sticky; top: 52px; height: calc(100vh - 52px); align-self: start; }
+  .fs { padding: 11px 16px; border-bottom: 1px solid var(--rule-soft); display: flex; flex-direction: column; gap: 7px; }
+  .sidebar .field { gap: 2px; }
+  .sidebar .input { height: 30px; }
+  .sidebar .seg button { height: 30px; }
+  .row-inline { display: flex; gap: 8px; align-items: stretch; }
+  .row-inline .seg { flex: 1; }
+  .row-inline .btn { white-space: nowrap; }
+  .foto-row { align-items: center; }
+  .foto-mini { height: 30px; width: 40px; object-fit: cover; border: 1px solid var(--rule); border-radius: 3px; }
   .fs > h3 { font-size: 13.5px; }
   .fs > h3 small { font-weight: 400; color: var(--ink-3); margin-left: 6px; font-size: 12.5px; }
   .fs details > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; list-style: none; }
@@ -137,11 +145,14 @@
   .big-figure small { font-size: 13px; font-weight: 400; color: var(--ink-3); margin-left: 3px; }
 
   /* ── Selector: resultados ───────────────────────────────── */
-  .results { padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+  .results { padding: 24px clamp(24px, 2.5vw, 56px); overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
   .rec-head { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; padding: 18px 20px; border-bottom: 1px solid var(--rule); }
   .rec-kicker { font-size: 13px; color: var(--brand); font-weight: 600; }
   .rec-name { font-size: 22px; font-weight: 600; margin-top: 2px; white-space: pre-line; line-height: 1.2; }
   .rec-meta { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+  .rec-note { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+  button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--brand); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .tag { display: inline-block; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--rule); border-radius: 3px; font-size: 11.5px; font-weight: 500; color: var(--ink-2); vertical-align: 1px; }
   .rec-ton { text-align: right; }
   .rec-ton .big-figure { font-size: 30px; }
   .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -313,16 +324,16 @@
 <script>
   pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 </script>
-<script src="data.js?v=32"></script>
+<script src="data.js?v=33"></script>
 <script src="machines-specs.js?v=2"></script>
 <script src="calc.js?v=30"></script>
-<script type="text/babel" src="shared.jsx?v=40"></script>
-<script type="text/babel" src="print-report.jsx?v=48"></script>
+<script type="text/babel" src="shared.jsx?v=41"></script>
+<script type="text/babel" src="print-report.jsx?v=60"></script>
 <script type="text/babel" src="dashboard-home.jsx?v=41"></script>
-<script type="text/babel" src="matchmaker-view.jsx?v=41"></script>
+<script type="text/babel" src="matchmaker-view.jsx?v=48"></script>
 <script type="text/babel" src="specs-view.jsx?v=11"></script>
-<script type="text/babel" src="cad3d-card.jsx?v=45"></script>
-<script type="text/babel" src="plano-tab.jsx?v=44"></script>
-<script type="text/babel" src="app.jsx?v=41"></script>
+<script type="text/babel" src="cad3d-card.jsx?v=46"></script>
+<script type="text/babel" src="plano-tab.jsx?v=46"></script>
+<script type="text/babel" src="app.jsx?v=44"></script>
 </body>
 </html>

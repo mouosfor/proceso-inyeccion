@@ -4,7 +4,7 @@
 const WORKER_URL = "https://proceso-inyeccion-api.mou-osfor.workers.dev";
 // ─────────────────────
 
-function PlanoTab({ onApply, onGoToMaquina }) {
+function PlanoTab({ onApply, onGoToMaquina, onFoto }) {
   const [file, setFile] = React.useState(null);
   const [previewUrl, setPreviewUrl] = React.useState(null);
   const [status, setStatus] = React.useState("idle");
@@ -198,12 +198,19 @@ NO incluyas texto antes ni después del JSON. Solo el objeto JSON.`;
     ["largo_mm", "Largo", "mm"],
     ["area_proyectada_cm2", "Área proyectada", "cm²"],
   ].map(([k, label, u]) => ({ k, label, u, ...de(k) }));
+  // El material del plano se traduce al de la lista del selector (p. ej. "PC/ABS" → "ABS-PC").
+  const matFila = filas.find(f => f.k === "material");
+  const matRaw = matFila.v;
+  const matLista = window.matchMaterial(matRaw);
+  if (matRaw && matLista) matFila.v = matLista;
+  if (matRaw && !matLista) matFila.src = "sin equivalente";
   const hayDatos = !!(plano || cad);
 
   const aplicarDatos = () => {
     if (!hayDatos) return;
     const data = {};
     filas.forEach(f => { data[f.k] = f.v; });
+    data.material = matLista;
     onApply(data);
   };
 
@@ -273,7 +280,7 @@ NO incluyas texto antes ni después del JSON. Solo el objeto JSON.`;
           </div>
         </section>
 
-        <window.Cad3DCard onExtracted={setCad} />
+        <window.Cad3DCard onExtracted={setCad} onFoto={onFoto} />
 
         <section className="panel">
           <div className="panel-head"><h2>Datos para el selector</h2></div>
@@ -292,6 +299,9 @@ NO incluyas texto antes ni después del JSON. Solo el objeto JSON.`;
                     </div>
                   ))}
                 </div>
+                {matRaw && !matLista && (
+                  <div className="note">El material «{matRaw}» no está en la lista del selector. Elígelo a mano después de aplicar.</div>
+                )}
                 <button onClick={aplicarDatos} className="btn btn-primary btn-block">Aplicar al selector</button>
                 <button onClick={onGoToMaquina} className="btn btn-block">Ir al selector sin aplicar</button>
               </>

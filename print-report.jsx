@@ -10,20 +10,18 @@ const TRANS = {
   es: {
     titulo: "Informe de cumplimiento de máquina",
     sub: "Proceso de inyección",
-    ref: "Ref.",
     fecha: "Fecha",
     dictamen: "Dictamen",
     veredicto: { ok: "Apta", obs: "Apta con observaciones", no: "No apta" },
     veredictoTxt: {
       ok: "La máquina cumple todos los criterios de verificación para la pieza indicada.",
-      obs: "La máquina puede producir la pieza, pero hay criterios fuera del rango recomendado. Ver observaciones.",
+      obs: "La máquina puede producir la pieza, pero hay criterios fuera del rango recomendado. Ver el apartado 3.",
       no: "La máquina no cumple al menos un criterio crítico. No se recomienda para esta pieza.",
     },
     tonelaje: "Tonelaje",
     s1: "Datos de partida",
     s2: "Máquina",
     s3: "Verificación",
-    s4: "Observaciones",
     planta: "Planta", sala: "Sala", cliente: "Cliente",
     tipo: "Tipo de inyección", tipo1K: "1K, un material", tipo2K: "2K, bimaterial",
     material: "Material", comp1: "Componente 1", comp2: "Componente 2",
@@ -41,12 +39,8 @@ const TRANS = {
     desglose: "Desglose de la fuerza de cierre",
     dPieza: "Pieza", dColada: "Colada", dCorr: "Correderas", dCoef: "coeficiente de seguridad",
     de: "de",
-    elaborado: "Elaborado por", revisado: "Revisado por",
-    pie: "Cálculo orientativo. Validar con prueba de molde antes de liberar el proceso.",
     pagina: "Página 1 de 1",
     min: "min", s: "s",
-    restoOk: (n) => n === 1 ? "El resto de criterios es conforme." : `Los otros ${n} criterios son conformes.`,
-    todoOk: "Todos los criterios están dentro del rango recomendado.",
     obs: {
       util_ok: (p) => `Utilización del husillo del ${p} %, dentro del rango recomendado.`,
       util_bajo: (p) => `Utilización del husillo del ${p} %, por debajo del 35 %. El material permanece más tiempo en el cilindro; valorar una máquina con husillo menor.`,
@@ -69,20 +63,18 @@ const TRANS = {
   en: {
     titulo: "Machine compliance report",
     sub: "Injection moulding process",
-    ref: "Ref.",
     fecha: "Date",
     dictamen: "Assessment",
     veredicto: { ok: "Suitable", obs: "Suitable with remarks", no: "Not suitable" },
     veredictoTxt: {
       ok: "The machine meets every verification criterion for this part.",
-      obs: "The machine can produce the part, but some criteria fall outside the recommended range. See remarks.",
+      obs: "The machine can produce the part, but some criteria fall outside the recommended range. See section 3.",
       no: "The machine fails at least one critical criterion. It is not recommended for this part.",
     },
     tonelaje: "Tonnage",
     s1: "Input data",
     s2: "Machine",
     s3: "Verification",
-    s4: "Remarks",
     planta: "Plant", sala: "Room", cliente: "Customer",
     tipo: "Injection type", tipo1K: "1K, single material", tipo2K: "2K, two materials",
     material: "Material", comp1: "Component 1", comp2: "Component 2",
@@ -100,12 +92,8 @@ const TRANS = {
     desglose: "Clamp force breakdown",
     dPieza: "Part", dColada: "Runner", dCorr: "Slides", dCoef: "safety factor",
     de: "of",
-    elaborado: "Prepared by", revisado: "Reviewed by",
-    pie: "Indicative calculation. Validate with a mould trial before releasing the process.",
     pagina: "Page 1 of 1",
     min: "min", s: "s",
-    restoOk: (n) => n === 1 ? "The remaining criterion is compliant." : `The other ${n} criteria are compliant.`,
-    todoOk: "All criteria are within the recommended range.",
     obs: {
       util_ok: (p) => `Screw utilisation of ${p} %, within the recommended range.`,
       util_bajo: (p) => `Screw utilisation of ${p} %, below 35 %. Material stays longer in the barrel; consider a machine with a smaller screw.`,
@@ -195,7 +183,6 @@ function PrintReport({ s, top }) {
 
   const now = new Date();
   const pad = (x) => String(x).padStart(2, "0");
-  const ref = `PI-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
   const fecha = now.toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" });
 
   // ── Criterios ──
@@ -211,19 +198,6 @@ function PrintReport({ s, top }) {
   const cierre = criterioCierre(r, m, T);
   const todos = [...grupos.flatMap(g => g.rows), ...(cierre ? [cierre] : [])];
   const veredicto = todos.some(c => c.res === "no") ? "no" : todos.some(c => c.res === "obs" || c.res === "na") ? "obs" : "ok";
-
-  // Observaciones: primero lo que no es conforme
-  const orden = { no: 0, obs: 1, na: 2, ok: 3 };
-  const observaciones = [...todos].filter(c => c.res !== "ok").sort((a, b) => orden[a.res] - orden[b.res]).map(c => ({ res: c.res, text: c.text }));
-  const nConformes = todos.filter(c => c.res === "ok").length;
-  // En 2K se repiten textos por husillo: añadir el prefijo del husillo
-  if (is2K) {
-    const pre = [T.husilloPpal, T.husilloSec];
-    grupos.forEach((g, gi) => g.rows.filter(row => row.res !== "ok").forEach(row => {
-      const ob = observaciones.find(x => x.text === row.text && !x.pref);
-      if (ob) { ob.text = `${pre[gi]}: ${ob.text.charAt(0).toLowerCase()}${ob.text.slice(1)}`; ob.pref = true; }
-    }));
-  }
 
   // ── Datos de partida ──
   const esCliente = s.ubicacion === "CLIENTE";
@@ -268,7 +242,7 @@ function PrintReport({ s, top }) {
   ].filter(Boolean).join(" + ") + `, ${T.dCoef} ${s.coefSeguridad || "1.2"}`;
 
   return (
-    <div id="print-report" className={`rp v-${veredicto}`} lang={lang}>
+    <div id="print-report" className={`rp v-${veredicto}${is2K ? " dense" : ""}`} lang={lang}>
       <style>{`
         @media print {
           body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff !important; }
@@ -276,69 +250,84 @@ function PrintReport({ s, top }) {
         }
         .rp { --ink: #1c1e21; --ink2: #555b62; --ink3: #868c93; --rule: #d5d8dc; --soft: #eceef0;
               --ok: #1f7a4a; --obs: #9a6200; --no: #b3261e; --na: #868c93; --brand: #b0152c;
-              width: 210mm; min-height: 296mm; margin: 0 auto; padding: 11mm 15mm 8mm; background: #fff;
+              width: 210mm; min-height: 296mm; margin: 0 auto; padding: 13mm 16mm 9mm; background: #fff;
               display: flex; flex-direction: column;
-              font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 9pt; line-height: 1.35; color: var(--ink);
+              font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 9.5pt; line-height: 1.38; color: var(--ink);
               font-variant-numeric: tabular-nums; }
         .rp h1, .rp h2, .rp h3, .rp p { margin: 0; }
-        .rp-head { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 4mm; border-bottom: 1.5pt solid var(--ink); }
-        .rp-head img { height: 10mm; width: auto; display: block; }
+        .rp-head { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 5mm; border-bottom: 1.5pt solid var(--ink); }
+        .rp-head img { height: 12mm; width: auto; display: block; }
         .rp-title { text-align: right; }
-        .rp-title h1 { font-size: 14pt; font-weight: 600; }
-        .rp-title .meta { font-size: 8.5pt; color: var(--ink2); margin-top: 1mm; }
+        .rp-title h1 { font-size: 16pt; font-weight: 600; }
+        .rp-title .meta { font-size: 9pt; color: var(--ink2); margin-top: 1mm; }
 
-        .rp-verdict { display: grid; grid-template-columns: 1fr auto; gap: 6mm; align-items: center;
-                      margin-top: 4.5mm; padding: 3mm 5mm; border: 1pt solid var(--rule); border-left: 3pt solid var(--vc); }
+        .rp-verdict { display: grid; grid-template-columns: 1fr auto; gap: 4mm; align-items: center;
+                      margin-top: 5.5mm; padding: 4mm 6mm; border: 1pt solid var(--rule); border-left: 3pt solid var(--vc); }
         .v-ok  { --vc: var(--ok); }  .v-obs { --vc: var(--obs); }  .v-no { --vc: var(--no); }
-        .rp-verdict .k { font-size: 8.5pt; color: var(--ink2); }
-        .rp-verdict .state { font-size: 15pt; font-weight: 600; color: var(--vc); line-height: 1.2; }
-        .rp-verdict .mname { font-size: 10.5pt; font-weight: 600; margin-top: 1.5mm; white-space: pre-line; }
+        .rp-verdict .k { font-size: 9pt; color: var(--ink2); }
+        .rp-verdict .state { font-size: 16pt; font-weight: 600; color: var(--vc); line-height: 1.2; }
+        .rp-verdict .mname { font-size: 11pt; font-weight: 600; margin-top: 1.5mm; white-space: pre-line; }
         .rp-verdict p { color: var(--ink2); margin-top: 1mm; max-width: 120mm; }
         .rp-verdict .ton { text-align: right; }
-        .rp-verdict .ton b { display: block; font-size: 22pt; font-weight: 600; line-height: 1; }
+        .rp-verdict .ton b { display: block; font-size: 24pt; font-weight: 600; line-height: 1; }
         .rp-verdict .ton b small { font-size: 10pt; font-weight: 400; color: var(--ink3); margin-left: 1mm; }
 
-        .rp-sec { margin-top: 4.5mm; }
-        .rp-sec h2 { font-size: 10.5pt; font-weight: 600; padding-bottom: 1.5mm; border-bottom: 0.75pt solid var(--rule); margin-bottom: 1mm; }
+        .rp-top { display: grid; grid-template-columns: 1fr 56mm; gap: 6mm; margin-top: 5.5mm; align-items: stretch; }
+        .rp-top .rp-verdict { margin-top: 0; }
+        .rp-photo { border: 1pt solid var(--rule); display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fff; min-height: 38mm; }
+        .rp-photo img { width: 100%; height: 100%; max-height: 46mm; object-fit: contain; display: block; }
+
+        .rp-sec { margin-top: 6mm; }
+        /* 2K lleva más datos: espacios más ajustados para que siga cabiendo en una página */
+        .rp.dense { font-size: 9pt; line-height: 1.35; }
+        .rp.dense .rp-sec { margin-top: 4.5mm; }
+        .rp.dense .rp-verdict, .rp.dense .rp-top { margin-top: 4.5mm; }
+        .rp.dense .rp-verdict { padding: 3mm 5mm; }
+        .rp.dense .rp-photo { min-height: 34mm; }
+        .rp.dense .rp-photo img { max-height: 40mm; }
+        .rp.dense .rp-kv th, .rp.dense .rp-kv td { padding: 1mm 0; }
+        .rp.dense .rp-tbl th { padding: 1.5mm 2mm; }
+        .rp.dense .rp-tbl td { padding: 1.2mm 2mm; }
+        .rp-sec h2 { font-size: 11.5pt; font-weight: 600; padding-bottom: 2mm; border-bottom: 0.75pt solid var(--rule); margin-bottom: 1.5mm; }
         .rp-sec h2 span { color: var(--ink3); font-weight: 400; margin-right: 2mm; }
         .rp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; align-items: start; }
         .rp-kv { width: 100%; border-collapse: collapse; }
-        .rp-kv th { text-align: left; font-weight: 400; color: var(--ink2); padding: 1mm 0; width: 44%; vertical-align: top; }
-        .rp-kv td { text-align: right; font-weight: 500; padding: 1mm 0; vertical-align: top; }
+        .rp-kv th { text-align: left; font-weight: 400; color: var(--ink2); padding: 1.35mm 0; width: 44%; vertical-align: top; }
+        .rp-kv td { text-align: right; font-weight: 500; padding: 1.35mm 0; vertical-align: top; }
         .rp-kv tr + tr th, .rp-kv tr + tr td { border-top: 0.5pt solid var(--soft); }
-        .rp-kv.k2 th { width: 34%; }
+        .rp-cols.c2k { grid-template-columns: 0.9fr 1.45fr; gap: 6mm; }
+        .rp-kv.k2 th { width: 31%; white-space: nowrap; }
+        .rp-kv.k2 td { padding-left: 5mm; white-space: nowrap; }
+        .rp-cols.c2k > .rp-kv:not(.k2) th { white-space: nowrap; width: 60%; }
         .rp-kv tr.grp th { color: var(--ink); font-weight: 600; padding-top: 2.5mm; }
 
         .rp-tbl { width: 100%; border-collapse: collapse; }
-        .rp-tbl th { text-align: left; font-weight: 500; font-size: 8.5pt; color: var(--ink2); padding: 1.5mm 2mm; border-bottom: 0.75pt solid var(--rule); }
-        .rp-tbl td { padding: 1.2mm 2mm; border-bottom: 0.5pt solid var(--soft); }
+        .rp-tbl th { text-align: left; font-weight: 500; font-size: 9pt; color: var(--ink2); padding: 1.8mm 2mm; border-bottom: 0.75pt solid var(--rule); }
+        .rp-tbl td { padding: 1.7mm 2mm; border-bottom: 0.5pt solid var(--soft); }
         .rp-tbl th:first-child, .rp-tbl td:first-child { padding-left: 0; }
         .rp-tbl th:last-child, .rp-tbl td:last-child { padding-right: 0; }
         .rp-tbl tr.grp td { font-weight: 600; padding-top: 2.5mm; border-bottom: 0; }
         .rp-tbl .ref { color: var(--ink2); }
+        .t2k { table-layout: fixed; }
+        .t2k th:nth-child(n+3), .t2k td:nth-child(n+3) { padding-left: 6mm; }
+        .t2k td.ref { white-space: nowrap; }
         .rs { display: inline-flex; align-items: center; gap: 1.5mm; font-weight: 500; color: var(--c); }
         .rs::before { content: ""; width: 2mm; height: 2mm; border-radius: 50%; background: var(--c); }
         .r-ok { --c: var(--ok); } .r-obs { --c: var(--obs); } .r-no { --c: var(--no); } .r-na { --c: var(--na); } .r-info { --c: var(--ink3); }
-        .rp-note { font-size: 8.5pt; color: var(--ink2); margin-top: 1.5mm; }
+        .rp-note { font-size: 9pt; color: var(--ink2); margin-top: 2.5mm; }
 
-        .rp-obs { list-style: none; padding: 0; margin: 1.5mm 0 0; }
-        .rp-obs li { display: grid; grid-template-columns: 4mm 1fr; padding: 0.7mm 0; color: var(--ink); }
-        .rp-obs li::before { content: ""; width: 2mm; height: 2mm; border-radius: 50%; background: var(--c); margin-top: 1.6mm; }
-
-        .rp-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin-top: auto; padding-top: 5mm; }
-        .rp-sign div { border-top: 0.75pt solid var(--ink); padding-top: 1.5mm; font-size: 8.5pt; color: var(--ink2); height: 11mm; }
-        .rp-foot { display: flex; justify-content: space-between; gap: 6mm; margin-top: 2mm; padding-top: 1.5mm; border-top: 0.5pt solid var(--rule); font-size: 7.5pt; color: var(--ink3); }
+        .rp-foot { display: flex; justify-content: space-between; gap: 6mm; margin-top: auto; padding-top: 2mm; border-top: 0.5pt solid var(--rule); font-size: 8pt; color: var(--ink3); }
       `}</style>
 
       <header className="rp-head">
         <img src="logo.png?v=wp1" alt="Walter Pack" />
         <div className="rp-title">
           <h1>{T.titulo}</h1>
-          <div className="meta">{T.ref} {ref}</div>
-          <div className="meta" style={{ marginTop: 0 }}>{fecha}</div>
+          <div className="meta">{fecha}</div>
         </div>
       </header>
 
+      <div className={s.fotoPieza ? "rp-top" : undefined}>
       <section className="rp-verdict">
         <div>
           <div className="k">{T.dictamen}</div>
@@ -351,10 +340,12 @@ function PrintReport({ s, top }) {
           <b>{m.tonelaje}<small>t</small></b>
         </div>
       </section>
+      {s.fotoPieza && <div className="rp-photo"><img src={s.fotoPieza} alt="" /></div>}
+      </div>
 
       <section className="rp-sec">
         <h2><span>1</span>{T.s1}</h2>
-        <div className="rp-cols">
+        <div className={`rp-cols${is2K ? " c2k" : ""}`}>
           <table className="rp-kv"><tbody>
             {general.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
           </tbody></table>
@@ -390,10 +381,10 @@ function PrintReport({ s, top }) {
       <section className="rp-sec">
         <h2><span>3</span>{T.s3}</h2>
         {is2K ? (
-          <table className="rp-tbl">
+          <table className="rp-tbl t2k">
             <thead>
               <tr>
-                <th style={{ width: "26%" }}>{T.criterio}</th><th style={{ width: "18%" }}>{T.referencia}</th>
+                <th style={{ width: "25%" }}>{T.criterio}</th><th style={{ width: "22%" }}>{T.referencia}</th>
                 <th>{T.husilloPpal} <span style={{ fontWeight: 400 }}>Ø{m.diametroHusillo}</span></th>
                 <th>{T.husilloSec} <span style={{ fontWeight: 400 }}>Ø{m.diametroHusilloSecundario}</span></th>
               </tr>
@@ -452,21 +443,8 @@ function PrintReport({ s, top }) {
         {s.fuerzaPieza != null && <div className="rp-note">{T.desglose}: {desglose}.</div>}
       </section>
 
-      <section className="rp-sec">
-        <h2><span>4</span>{T.s4}</h2>
-        <ul className="rp-obs">
-          {observaciones.map((o, i) => <li key={i} className={`r-${o.res}`}>{o.text}</li>)}
-          {nConformes > 0 && <li className="r-ok">{observaciones.some(o => o.res !== "info") ? T.restoOk(nConformes) : T.todoOk}</li>}
-        </ul>
-      </section>
-
-      <div className="rp-sign">
-        <div>{T.elaborado}</div>
-        <div>{T.revisado}</div>
-      </div>
       <footer className="rp-foot">
         <span style={{ whiteSpace: "nowrap" }}>Walter Pack, {T.sub.toLowerCase()}</span>
-        <span>{T.pie}</span>
         <span style={{ whiteSpace: "nowrap" }}>{T.pagina}</span>
       </footer>
     </div>

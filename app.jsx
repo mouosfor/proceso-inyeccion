@@ -11,16 +11,18 @@ function App() {
   };
 
   // Usa s.resultados (ya incluye la máquina CLIENTE si está seleccionada)
-  const filteredResults = [...s.resultados].sort((a, b) => b.score - a.score);
+  // En 2K solo cuentan las máquinas de dos componentes (igual que en el selector).
+  const filteredResults = [...s.resultados]
+    .filter(r => s.tipoInyeccion !== "2K" || r.maquina.dosKa === "SI")
+    .sort((a, b) => b.score - a.score);
   const top = filteredResults[0];
   const selectedItem = selectedMachineName
     ? filteredResults.find(item => item.maquina.maquina === selectedMachineName) || top
     : top;
 
   const onApplyExtracted = (data) => {
-    if (data.material && window.MATERIALES.find(m => m.material === data.material)) {
-      s.setMaterialNombre(data.material);
-    }
+    const mat = window.matchMaterial(data.material);
+    if (mat) s.setMaterialNombre(mat);
     if (data.ancho_mm != null) s.setAnchoPieza(String(data.ancho_mm));
     if (data.largo_mm != null) s.setLargoPieza(String(data.largo_mm));
     if (data.n_cavidades != null) s.setNCavidades(String(data.n_cavidades));
@@ -59,7 +61,7 @@ function App() {
         {tab === "dashboard" && <window.DashboardHome onGoToMaquina={() => setTab("maquina")} onGoToPlano={() => setTab("plano")} />}
         {/* Siempre montada (oculta) para no perder el plano y el 3D cargados al ir al selector */}
         <div style={{ display: tab === "plano" ? undefined : "none" }}>
-          <window.PlanoTab onApply={onApplyExtracted} onGoToMaquina={() => setTab("maquina")} />
+          <window.PlanoTab onApply={onApplyExtracted} onGoToMaquina={() => setTab("maquina")} onFoto={s.setFotoPieza} />
         </div>
         {tab === "maquina" && <window.MatchmakerView s={s} onSelectMachine={(item) => setSelectedMachineName(item.maquina.maquina)} selectedMachineName={selectedMachineName} onVerFicha={onVerFicha} />}
         {tab === "fichas" && <window.SpecsView initialNumero={fichaObjetivo} />}

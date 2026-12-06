@@ -91,3 +91,36 @@ window.MATERIALES = MATERIALES;
 window.INYECTORAS = INYECTORAS;
 window.UBICACIONES = UBICACIONES;
 window.CELULAS = CELULAS;
+
+// Traduce el nombre de material que da un plano o la IA ("PC/ABS", "PA6 GF30", "Policarbonato"…)
+// al nombre exacto de la lista MATERIALES. Devuelve null si no hay equivalencia clara.
+window.matchMaterial = function (raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const lista = MATERIALES.map(m => m.material);
+  const exacto = lista.find(n => n === raw.trim());
+  if (exacto) return exacto;
+  let u = raw.toUpperCase().replace(/(\d)[.,](\d)/g, "$1$2"); // PA 6.6 -> PA 66
+  const alias = { POLICARBONATO: "PC", POLIPROPILENO: "PP", POLIESTIRENO: "PS", POLIAMIDA: "PA" };
+  Object.keys(alias).forEach(k => { u = u.replace(new RegExp(k + "\w*", "g"), alias[k]); });
+
+  // Mezcla PC + ABS en cualquier orden o separador
+  if (/(^|[^A-Z0-9])ABS([^A-Z0-9]|$)/.test(u) && /(^|[^A-Z0-9])PC([^A-Z0-9]|$)/.test(u)) return "ABS-PC";
+
+  // Poliamidas, con o sin fibra de vidrio (GF / FV / GV)
+  const pa = u.match(/PA\s*-?\s*(66|6|12)(?![0-9])/);
+  if (pa) {
+    const base = "PA" + pa[1];
+    const f = u.match(/(?:GF|FV|GV)\s*-?\s*(\d{2})|(\d{2})\s*%?\s*(?:GF|FV|GV)/);
+    const conFibra = lista.find(n => n.startsWith(base + " + FV"));
+    if (f || /(^|[^A-Z])(GF|FV|GV)([^A-Z]|$)/.test(u)) {
+      if (conFibra) return conFibra;
+    }
+    return lista.includes(base) ? base : null;
+  }
+
+  // Materiales de nombre corto: aparece como palabra suelta
+  const sueltos = lista.filter(n => /^[A-Z0-9]+$/.test(n) && new RegExp("(^|[^A-Z0-9])" + n + "([^A-Z0-9]|$)").test(u));
+  if (sueltos.length === 1) return sueltos[0];
+  const norm = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return lista.find(n => norm(n) === norm(raw)) || null;
+};

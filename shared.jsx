@@ -80,6 +80,7 @@ function useProcesoState() {
   const [espesor2, setEspesor2] = React.useState("");
 
   const [idioma, setIdioma] = React.useState("es"); // "es" | "en"
+  const [fotoPieza, setFotoPieza] = React.useState(""); // imagen (data URL) de la pieza para el informe
 
   // Máquina cliente (cuando ubicacion === "CLIENTE")
   const [clienteNombre, setClienteNombre] = React.useState("");
@@ -265,6 +266,7 @@ function useProcesoState() {
 
   return {
     idioma, setIdioma,
+    fotoPieza, setFotoPieza,
     ubicacion, setUbicacion, celula, setCelula,
     clienteNombre, setClienteNombre,
     clienteDesc, setClienteDesc,

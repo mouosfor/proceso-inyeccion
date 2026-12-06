@@ -54,7 +54,7 @@ const VIEWS = {
 };
 const MAX_EDGE_TRIS = 400000; // por encima, calcular aristas es demasiado lento
 
-function Model3DViewer({ geometry, dims, eje = "z" }) {
+function Model3DViewer({ geometry, dims, eje = "z", onFoto }) {
   const wrapRef = React.useRef(null);
   const hostRef = React.useRef(null);
   const ctx = React.useRef({});
@@ -63,6 +63,7 @@ function Model3DViewer({ geometry, dims, eje = "z" }) {
   const [view, setView] = React.useState("iso");
   const [showEdges, setShowEdges] = React.useState(true);
   const [isFull, setIsFull] = React.useState(false);
+  const [fotoOk, setFotoOk] = React.useState(false);
   const ejeRef = React.useRef(eje);
   ejeRef.current = eje;
 
@@ -180,6 +181,17 @@ function Model3DViewer({ geometry, dims, eje = "z" }) {
         applyView,
         setEdges: (v) => edgeObjs.forEach(o => { o.visible = v; }),
         hasEdges: edgeObjs.length > 0,
+        // Vista actual como JPEG sobre fondo blanco (para el informe)
+        capture: () => {
+          renderer.render(scene, camera);
+          const src = renderer.domElement;
+          const c = document.createElement("canvas");
+          c.width = src.width; c.height = src.height;
+          const g = c.getContext("2d");
+          g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(src, 0, 0);
+          return c.toDataURL("image/jpeg", 0.9);
+        },
         dispose: () => {
           cancelAnimationFrame(raf);
           ro.disconnect();
@@ -220,6 +232,13 @@ function Model3DViewer({ geometry, dims, eje = "z" }) {
 
   const pickView = (k) => { setView(k); ctx.current.applyView?.(k); };
   const toggleEdges = () => { const v = !showEdges; setShowEdges(v); ctx.current.setEdges?.(v); };
+  const usarComoFoto = () => {
+    const img = ctx.current.capture?.();
+    if (!img || !onFoto) return;
+    onFoto(img);
+    setFotoOk(true);
+    setTimeout(() => setFotoOk(false), 2500);
+  };
   const toggleFull = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else wrapRef.current?.requestFullscreen?.();
@@ -236,6 +255,11 @@ function Model3DViewer({ geometry, dims, eje = "z" }) {
         <button className="btn btn-sm" aria-pressed={showEdges} onClick={toggleEdges} disabled={loading || !!error || !ctx.current.hasEdges}>
           {showEdges ? "Ocultar aristas" : "Mostrar aristas"}
         </button>
+        {onFoto && (
+          <button className="btn btn-sm" onClick={usarComoFoto} disabled={loading || !!error} title="Guarda la vista actual como foto de la pieza en el informe PDF">
+            {fotoOk ? "Foto guardada" : "Usar como foto del informe"}
+          </button>
+        )}
         <button className="btn btn-sm" onClick={toggleFull} disabled={loading || !!error}>
           {isFull ? "Salir de pantalla completa" : "Pantalla completa"}
         </button>
@@ -419,7 +443,7 @@ function computeProjectedAreaMm2({ flatTriangles, meshes }, stats, eje = "z") {
   return count * cellW * cellH;
 }
 
-function Cad3DCard({ onExtracted }) {
+function Cad3DCard({ onExtracted, onFoto }) {
   const [file, setFile] = React.useState(null);
   const [status, setStatus] = React.useState("idle");
   const [extracted, setExtracted] = React.useState(null);
@@ -554,6 +578,7 @@ function Cad3DCard({ onExtracted }) {
           <Model3DViewer
             geometry={geometry}
             eje={eje}
+            onFoto={onFoto}
             dims={`${extracted.ancho_mm.toLocaleString("es-ES")} × ${extracted.largo_mm.toLocaleString("es-ES")} × ${extracted.alto_mm.toLocaleString("es-ES")} mm`} />
         )}
         {extracted && (

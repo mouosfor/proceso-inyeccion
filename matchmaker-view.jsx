@@ -41,6 +41,16 @@ function MatchmakerView({ s, onSelectMachine, selectedMachineName, onVerFicha })
   };
   const compared = compareIds.map(id => sorted.find(x => x.maquina.maquina === id)).filter(Boolean);
 
+  // Máquina mostrada arriba: la elegida por el usuario, o la recomendada si no hay elección
+  // (o si la elegida ya no está en la lista, p. ej. al cambiar a 2K).
+  const elegida = selectedMachineName ? sorted.find(x => x.maquina.maquina === selectedMachineName) : null;
+  const shown = elegida && elegida.res.valid ? elegida : top;
+  const esRecomendada = !!top && shown === top;
+  const elegir = (item) => {
+    onSelectMachine(item);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
     <div className="workspace">
       <Sidebar s={s} kFilter={kFilter} setKFilter={setKFilter} />
@@ -48,7 +58,7 @@ function MatchmakerView({ s, onSelectMachine, selectedMachineName, onVerFicha })
       <div className="results">
         {top && top.res.valid && s.pesoInyectadaN > 0 ? (
           <>
-            <Recommended top={top} s={s} />
+            <Recommended top={shown} s={s} esRecomendada={esRecomendada} recomendada={top} onVolver={() => elegir(top)} />
             <ComparisonPanel compared={compared} toggleCompare={toggleCompare} />
             <MachineTable
               sorted={sorted}
@@ -58,8 +68,9 @@ function MatchmakerView({ s, onSelectMachine, selectedMachineName, onVerFicha })
               setActiveTab={setActiveTab}
               expandedId={expandedId}
               setExpandedId={setExpandedId}
-              onSelectMachine={onSelectMachine}
-              selectedMachineName={selectedMachineName || top.maquina.maquina}
+              onSelectMachine={elegir}
+              selectedMachineName={shown.maquina.maquina}
+              recomendadaName={top.maquina.maquina}
               onVerFicha={onVerFicha}
             />
           </>
@@ -88,11 +99,30 @@ function Sidebar({ s, kFilter, setKFilter }) {
     <input className="input" type="number" value={value} onChange={e => set(e.target.value)} placeholder="0" {...extra} />
   );
   const en = s.idioma === "en";
+  const fotoRef = React.useRef(null);
+
+  // Reduce la imagen (máx. 1000 px) y la guarda como JPEG para el informe
+  const cargarFoto = (file) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1000 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext("2d");
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      s.setFotoPieza(c.toDataURL("image/jpeg", 0.88));
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
 
   return (
     <aside className="sidebar">
       <div className="fs">
-        <h3>Planta</h3>
         <div className={s.ubicacion === "CLIENTE" ? "" : "grid-2"}>
           <F label="Planta">
             <select className="input" value={s.ubicacion} onChange={e => s.setUbicacion(e.target.value)}>
@@ -122,7 +152,6 @@ function Sidebar({ s, kFilter, setKFilter }) {
       </div>
 
       <div className="fs">
-        <h3>Pieza</h3>
         <div className="seg" role="group" aria-label="Tipo de inyección">
           {[{ k: "1K", l: "1K, un material" }, { k: "2K", l: "2K, bimaterial" }].map(o => (
             <button key={o.k} aria-pressed={kFilter === o.k} onClick={() => setKFilter(o.k)}>{o.l}</button>
@@ -136,7 +165,7 @@ function Sidebar({ s, kFilter, setKFilter }) {
           largo={s.largoPieza} setLargo={s.setLargoPieza}
           cav={s.nCavidades} setCav={s.setNCavidades} readOnly={false}
           espesor={s.espesor} setEspesor={s.setEspesor}
-          tRefrig={s.c1.tiempoRefrigeracion}
+          tRefrig={s.c1.tiempoRefrigeracion} showRefrig={kFilter === "2K"}
           dens={s.c1.densidad} tmax={s.c1.tiempoMaxMaterial} />
       </div>
 
@@ -150,30 +179,30 @@ function Sidebar({ s, kFilter, setKFilter }) {
             largo={s.largoPieza2} setLargo={s.setLargoPieza2}
             cav={s.nCavidades} setCav={s.setNCavidades} readOnly={true}
             espesor={s.espesor2} setEspesor={s.setEspesor2}
-            tRefrig={s.c2.tiempoRefrigeracion}
+            tRefrig={s.c2.tiempoRefrigeracion} showRefrig
             dens={s.c2.densidad} tmax={s.c2.tiempoMaxMaterial} />
         </div>
       )}
 
       <div className="fs">
-        <h3>Ciclo</h3>
-        <F label="Tiempo de ciclo" unit="s">{num(s.tCiclo, s.setTCiclo, { step: "0.1" })}</F>
+        <div className="grid-2">
+          <F label="Tiempo de ciclo" unit="s">{num(s.tCiclo, s.setTCiclo, { step: "0.1" })}</F>
+          <F label="Piezas/hora" title={s.tCicloN > 0 ? "Con el ciclo introducido" : "Con el ciclo estimado"}>
+            <input className="input" readOnly type="text" value={s.piezasHora != null ? Math.round(s.piezasHora).toLocaleString("es-ES") : ""} placeholder="—" />
+          </F>
+        </div>
         <div className="grid-3">
           <F label="Inyección" unit="s">{num(s.tInyeccionFase, s.setTInyeccionFase, { min: "0", step: "0.1" })}</F>
           <F label="Mantenim." unit="s" title="Mantenimiento / compactación">{num(s.tMantenimiento, s.setTMantenimiento, { min: "0", step: "0.1" })}</F>
           <F label="Apertura" unit="s" title="Apertura + expulsión + cierre del molde">{num(s.tApertura, s.setTApertura, { min: "0", step: "0.1" })}</F>
         </div>
-        {s.tCicloEstimado != null && s.tCicloEstimado > 0 && (
+        {/* Se oculta cuando el ciclo escrito ya es el estimado (tras pulsar «Usar») */}
+        {s.tCicloEstimado != null && s.tCicloEstimado > 0 && !(s.tCicloN > 0 && Math.abs(s.tCicloN - s.tCicloEstimado) <= 0.051) && (
           <div className="estimate">
             <span>
               Estimado <b>{s.tCicloEstimado.toFixed(1)} s</b>, de ellos {s.tRefrigUsado.toFixed(1)} s de enfriamiento ({s.pctEnfriamiento.toFixed(0)} %)
             </span>
             <button className="btn btn-sm" onClick={() => s.setTCiclo(s.tCicloEstimado.toFixed(1))}>Usar</button>
-          </div>
-        )}
-        {s.piezasHora != null && (
-          <div className="hint">
-            <b>{Math.round(s.piezasHora).toLocaleString("es-ES")}</b> piezas por hora con el ciclo {s.tCicloN > 0 ? "introducido" : "estimado"}
           </div>
         )}
       </div>
@@ -185,11 +214,6 @@ function Sidebar({ s, kFilter, setKFilter }) {
             <div className="grid-2">
               <F label="Sup. colada" unit="mm²">{num(s.superficieColada, s.setSuperficieColada)}</F>
               <F label="Coef. seguridad">{num(s.coefSeguridad, s.setCoefSeguridad, { step: "0.05", placeholder: "1.2" })}</F>
-            </div>
-            <div className="grid-3">
-              <F label="Correderas" unit="mm²">{num(s.superficieCorredera, s.setSuperficieCorredera)}</F>
-              <F label="Nº">{num(s.nCorrederas, s.setNCorrederas)}</F>
-              <F label="Ángulo" unit="°">{num(s.anguloCorredera, s.setAnguloCorredera, { placeholder: "20" })}</F>
             </div>
           </div>
         </details>
@@ -216,13 +240,13 @@ function Sidebar({ s, kFilter, setKFilter }) {
       </div>
 
       <div className="fs">
-        <h3>Informe</h3>
+        <div className="row-inline">
         <div className="seg" role="group" aria-label="Idioma del informe">
           {[{ k: "es", l: "Español" }, { k: "en", l: "English" }].map(o => (
             <button key={o.k} aria-pressed={s.idioma === o.k} onClick={() => s.setIdioma(o.k)}>{o.l}</button>
           ))}
         </div>
-        <button className="btn btn-primary btn-block" onClick={() => {
+        <button className="btn btn-primary" onClick={() => {
           if (!s.pesoInyectadaN || s.pesoInyectadaN <= 0) {
             alert(en
               ? "Enter part data first (volume, width, length, cavities) to generate the report."
@@ -231,12 +255,27 @@ function Sidebar({ s, kFilter, setKFilter }) {
           }
           window.print();
         }}>{en ? "Export PDF" : "Exportar PDF"}</button>
+        </div>
+        <div className="row-inline foto-row">
+          <input ref={fotoRef} type="file" accept="image/*" style={{ display: "none" }}
+            onChange={e => { cargarFoto(e.target.files[0]); e.target.value = ""; }} />
+          {s.fotoPieza ? (
+            <>
+              <img src={s.fotoPieza} alt="" className="foto-mini" />
+              <span className="hint" style={{ flex: 1 }}>{en ? "Part photo in report" : "Foto en el informe"}</span>
+              <button className="btn btn-sm" onClick={() => fotoRef.current?.click()}>{en ? "Change" : "Cambiar"}</button>
+              <button className="btn btn-sm" onClick={() => s.setFotoPieza("")}>{en ? "Remove" : "Quitar"}</button>
+            </>
+          ) : (
+            <button className="btn btn-block" onClick={() => fotoRef.current?.click()}>{en ? "Add part photo" : "Añadir foto de la pieza"}</button>
+          )}
+        </div>
       </div>
     </aside>
   );
 }
 
-function CForm({ material, setMaterial, vol, setVol, peso, ancho, setAncho, largo, setLargo, cav, setCav, readOnly, espesor, setEspesor, tRefrig, dens, tmax }) {
+function CForm({ material, setMaterial, vol, setVol, peso, ancho, setAncho, largo, setLargo, cav, setCav, readOnly, espesor, setEspesor, tRefrig, dens, tmax, showRefrig }) {
   return (
     <>
       <F label="Material">
@@ -248,27 +287,25 @@ function CForm({ material, setMaterial, vol, setVol, peso, ancho, setAncho, larg
         <span>Densidad <b>{dens ? dens.toFixed(2) : "—"}</b> g/cm³</span>
         <span>Permanencia máx. <b>{tmax ?? "—"}</b> min</span>
       </div>
-      <div className="grid-2">
+      <div className="grid-3">
         <F label="Volumen" unit="cm³"><input className="input" type="number" value={vol} onChange={e => setVol(e.target.value)} placeholder="0" /></F>
-        <F label="Peso inyectada" unit="g"><input className="input" readOnly type="text" value={peso ? peso.toFixed(2) : ""} placeholder="calculado" /></F>
-      </div>
-      <div className="grid-2">
-        <F label="Ancho" unit="mm"><input className="input" type="number" value={ancho} onChange={e => setAncho(e.target.value)} placeholder="0" /></F>
-        <F label="Largo" unit="mm"><input className="input" type="number" value={largo} onChange={e => setLargo(e.target.value)} placeholder="0" /></F>
-      </div>
-      <div className="grid-2">
-        <F label="Cavidades" unit={readOnly ? "del comp. 1" : null}>
+        <F label="Peso" unit="g" title="Peso inyectada, calculado"><input className="input" readOnly type="text" value={peso ? peso.toFixed(2) : ""} placeholder="calc." /></F>
+        <F label="Cavidades" title={readOnly ? "Las del componente 1" : undefined}>
           {readOnly
             ? <input className="input" readOnly type="text" value={cav || ""} placeholder="—" />
             : <input className="input" type="number" value={cav} onChange={e => setCav(e.target.value)} placeholder="0" />}
         </F>
+      </div>
+      <div className="grid-3">
+        <F label="Ancho" unit="mm"><input className="input" type="number" value={ancho} onChange={e => setAncho(e.target.value)} placeholder="0" /></F>
+        <F label="Largo" unit="mm"><input className="input" type="number" value={largo} onChange={e => setLargo(e.target.value)} placeholder="0" /></F>
         {setEspesor && (
-          <F label="Espesor máx." unit="mm" title="Usa la sección más gruesa de la pieza">
+          <F label="Espesor" unit="mm" title="Espesor máximo: usa la sección más gruesa de la pieza">
             <input className="input" type="number" step="0.1" value={espesor} onChange={e => setEspesor(e.target.value)} placeholder="0" />
           </F>
         )}
       </div>
-      {tRefrig != null && tRefrig > 0 && (
+      {showRefrig && tRefrig != null && tRefrig > 0 && (
         <div className="hint">Enfriamiento estimado <b>{tRefrig.toFixed(1)} s</b></div>
       )}
     </>
@@ -278,7 +315,7 @@ function CForm({ material, setMaterial, vol, setVol, peso, ancho, setAncho, larg
 // ═══════════════════════════════════════════════════════════════
 // MÁQUINA RECOMENDADA
 // ═══════════════════════════════════════════════════════════════
-function Recommended({ top, s }) {
+function Recommended({ top, s, esRecomendada = true, recomendada, onVolver }) {
   const r = top.res;
   const m = top.maquina;
   const is2K = r.mode === "2K";
@@ -287,7 +324,7 @@ function Recommended({ top, s }) {
     <section className="panel">
       <div className="rec-head">
         <div>
-          <div className="rec-kicker">Máquina recomendada</div>
+          <div className="rec-kicker">{esRecomendada ? "Máquina recomendada" : "Máquina seleccionada"}</div>
           <h2 className="rec-name">{m.maquina}</h2>
           <div className="rec-meta">{m.marca}, {window.plantaLabel(m.ubicacion)}</div>
         </div>
@@ -404,7 +441,7 @@ function ComparisonPanel({ compared, toggleCompare }) {
 // ═══════════════════════════════════════════════════════════════
 // TABLA DE MÁQUINAS
 // ═══════════════════════════════════════════════════════════════
-function MachineTable({ sorted, compareIds, toggleCompare, activeTab, setActiveTab, expandedId, setExpandedId, onSelectMachine, selectedMachineName, onVerFicha }) {
+function MachineTable({ sorted, compareIds, toggleCompare, activeTab, setActiveTab, expandedId, setExpandedId, onSelectMachine, selectedMachineName, recomendadaName, onVerFicha }) {
   const nGood = sorted.filter(x => x.score > 50).length;
   const display = activeTab === "all" ? sorted : sorted.filter(x => x.score > 50);
 
@@ -454,7 +491,7 @@ function MachineTable({ sorted, compareIds, toggleCompare, activeTab, setActiveT
                       <span className="score-bar"><i style={{ width: `${pct}%` }} /></span>
                     </td>
                     <td>
-                      <div className="m-name">{m.maquina}</div>
+                      <div className="m-name">{m.maquina}{m.maquina === recomendadaName && <span className="tag">Recomendada</span>}</div>
                       <div className="m-sub">{m.marca}, {m.tonelaje} t, Ø{m.diametroHusillo}{is2K ? ` + Ø${m.diametroHusilloSecundario}` : ""} mm</div>
                     </td>
                     <td><StatusCell status={utilSt}>{utilVal}</StatusCell></td>
@@ -466,8 +503,8 @@ function MachineTable({ sorted, compareIds, toggleCompare, activeTab, setActiveT
                         <button className="btn btn-sm" aria-pressed={isCompared} onClick={() => toggleCompare(m.maquina)}>
                           {isCompared ? "Quitar" : "Comparar"}
                         </button>
-                        <button className="btn btn-sm" disabled={isSelected} onClick={() => onSelectMachine(item)} title="Máquina que aparecerá en el informe PDF">
-                          {isSelected ? "En informe" : "Usar en informe"}
+                        <button className="btn btn-sm" disabled={isSelected} onClick={() => onSelectMachine(item)} title="Muestra esta máquina arriba y la usa en el informe PDF">
+                          {isSelected ? "Seleccionada" : "Seleccionar"}
                         </button>
                         {m.fichaNumero && onVerFicha && (
                           <button className="btn btn-sm" onClick={() => onVerFicha(m.fichaNumero)}>Ficha</button>
